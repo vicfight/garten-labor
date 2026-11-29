@@ -33,14 +33,29 @@
   .ok { color:#1b7a3a; font-weight:700; } .nein { color:#b3261e; font-weight:700; }
   svg text { font:11px system-ui, sans-serif; fill:#333; }
   h2 { font-size:1.05rem; margin:0 0 6px; }
+  h3 { font-size:1rem; margin:14px 0 4px; }
+  .einleitung { max-width:960px; margin:0 auto; padding:10px 16px 0; }
+  .einleitung p { margin:6px 0; }
+  .urteil { display:inline-block; padding:1px 8px; border-radius:4px; font-weight:700; font-size:.85rem; white-space:nowrap; }
+  .u-erfuellt { background:#dff2e4; color:#1b7a3a; } .u-nicht { background:#f9dedc; color:#b3261e; }
+  .u-ungueltig { background:#fdeccd; color:#8a5a00; } .u-nd { background:#e6e6e2; color:#444; }
+  .gesamt { font-size:1.15rem; font-weight:800; padding:10px 14px; border-radius:8px; margin:8px 0; }
+  .gesamt.nein { background:#f9dedc; color:#b3261e; } .gesamt.ok { background:#dff2e4; color:#1b7a3a; }
+  .klein { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:12px; }
+  details summary { cursor:pointer; color:var(--muted); }
+  .tabwrap { overflow-x:auto; }
 </style>
 </head>
 <body>
 <header>
   <h1>Der Garten – Experiment 01</h1>
   <span class="etikett">Stufe A – gemessen</span>
-  <nav><button id="tabWelt" class="aktiv">Welt</button> <button id="tabVk">Verfügbarkeit</button></nav>
+  <nav><button id="tabWelt" class="aktiv">Welt</button> <button id="tabVk">Messlabor</button></nav>
 </header>
+<div class="einleitung">
+  <p>Hier ist zweierlei zu sehen: eine kleine, simulierte Welt (ein dunkler Garten, in dem ein einfacher Agent mit begrenzter Sicht Aufgaben erledigen soll) und ein Messlabor, in dem ein Messverfahren an handverdrahteten Referenzsystemen geprüft wird. Die Referenzsysteme sind von Hand gebaut, damit man weiß, was sie tun; an ihnen soll sich zeigen, ob das Verfahren den Unterschied zwischen ihnen überhaupt erkennt.</p>
+  <p><b>Stand:</b> Stufe 1 (Welt, Protokoll, Ansicht) und Stufe 2 (Messlabor) sind gebaut. Es gibt noch kein lernendes Netz.</p>
+</div>
 <main>
 <section id="weltAnsicht">
   <div class="zeile">
@@ -76,6 +91,15 @@
 </section>
 <section id="vkAnsicht" style="display:none">
   <div id="vkInhalt"></div>
+  <div class="karte" id="grenzen">
+    <h2>Was das nicht zeigt</h2>
+    <ul>
+      <li>Es gibt kein lernendes Netz; alle gemessenen Systeme sind von Hand verdrahtet.</li>
+      <li>Das Messlabor zeigt nur, ob das Verfahren diese wenigen Bauformen in dieser Welt unterscheidet. Es ist keine Eichung für gelernte Netze.</li>
+      <li>Es folgt keine Aussage über Bewusstsein oder Erleben, weder für die Referenzsysteme noch für künftige Systeme.</li>
+      <li>Gewinner und Verlierer sind relativ zu einem Auslesegerät festgelegt; ein anderes könnte anders einteilen.</li>
+    </ul>
+  </div>
 </section>
 </main>
 <footer>Diese Darstellung zeigt keine Aussage über Erleben.</footer>
@@ -97,7 +121,16 @@ function tab(welt) {
 }
 
 // ---------- Welt ----------
-async function api(p) { const r = await fetch(p); if (!r.ok) throw new Error(p + " → " + r.status); return r.json(); }
+const E = window.GARTEN_DATA || null;
+function eingebettet(p) {
+  if (p === "/api/runs") return E.runs.map(r => r.meta);
+  if (p === "/api/labor") return E.labor;
+  const m = p.match(/^\/api\/run\/([^/]+)\/(config|steps)(?:\?from=(\d+)&to=(\d+))?$/);
+  const run = m && E.runs.find(r => r.meta.id === m[1]);
+  if (!run) throw new Error(p + " → 404");
+  return m[2] === "config" ? run.config : run.steps.slice(+m[3], +m[4] + 1);
+}
+async function api(p) { if (E) return eingebettet(p); const r = await fetch(p); if (!r.ok) throw new Error(p + " → " + r.status); return r.json(); }
 async function start() {
   const runs = await api("/api/runs");
   const sel = $("laufWahl"); sel.innerHTML = "";
@@ -207,21 +240,60 @@ function zeige() {
       HFARBE.map((c, i) => `<span class="p"><i class="punkt" style="background:${c}"></i>H${i + 1}</span>`).join("");
 }
 
-// ---------- Verfügbarkeit ----------
+// ---------- Messlabor ----------
 const VNAMEN = ["Sofortreaktion", "verzögerte Nutzung", "Umweg", "Wette", "Revision"];
 const f2 = v => (v === null || v === undefined || Number.isNaN(v)) ? "–" : v.toFixed(2);
+const f3 = v => (v === null || v === undefined || Number.isNaN(v)) ? "–" : v.toFixed(3);
+const pz = v => (v === null || v === undefined) ? "–" : (v * 100).toFixed(1).replace(".", ",") + " %";
+const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const URTEIL = { "erfuellt": ["erfüllt", "u-erfuellt"], "nicht erfuellt": ["nicht erfüllt", "u-nicht"], "ungueltig": ["ungültig", "u-ungueltig"], "nicht definiert": ["nicht definiert", "u-nd"] };
+const badge = u => { const [t, c] = URTEIL[u] || [u, "u-nd"]; return `<span class="urteil ${c}">${t}</span>`; };
+const ERKLAERUNG = {
+  RefFenster: "Mehrere Hinweisreize konkurrieren um ein gemeinsames Fenster. Genau ein Inhalt gewinnt, besetzt das Fenster für zehn Takte und wird dann an alle fünf Verwendungen verteilt. Erwartung: Der Gewinner wirkt überall (Breite 5), der Verlierer nirgends; der Kontrast ist hoch.",
+  RefSpezialisten: "Jede Verwendung hat ihren eigenen Detektor für genau einen Inhalt; die Detektoren sind nicht verbunden und konkurrieren nicht. Erwartung: Kein Inhalt wirkt breit (Breite höchstens 2).",
+  RefSpeicher: "Ein gemeinsamer Speicher ohne Wettbewerb: Jeder erkannte Inhalt erreicht alle Verwendungen, Gewinner und Verlierer gleichermaßen. Erwartung: Beide wirken breit, der Kontrast liegt nahe 0.",
+  RefZufall: "Ein zufällig verdrahtetes Netz mit Rückkopplung. Es reagiert stark auf Reize, folgt aber nicht dem Inhalt. Erwartung: Breite höchstens 2, Reaktionsstärke mindestens so hoch wie bei RefFenster."
+};
+const GRUPPEN = {
+  "Durchrutschen": "RefFenster, bei dem Inhalte der Verlierer mit einer festen Wahrscheinlichkeit (0, 0,25, 0,5) trotzdem die Verwendungen erreichen. Erwartung: Der Kontrast fällt von Stufe zu Stufe.",
+  "Teilverteilung": "RefFenster, bei dem der Fensterinhalt nur 5, 4, 3 oder 2 der fünf Verwendungen erreicht. Erwartung: Die gemessene Breite entspricht der gebauten (± 0,5).",
+  "Verzoegerung": "RefFenster, bei dem die Weiterleitung erst drei Takte nach der Aufnahme beginnt. Erwartung: Die Breite sinkt, verschwindet aber nicht.",
+  "Stoerung": "RefFenster, bei dem jede Weiterleitung mit 90 % Wahrscheinlichkeit ausfällt. Erwartung: Die Breite sinkt, verschwindet aber nicht."
+};
+const STUFEN = [["Durchrutschen", "A1", "Durchrutschen: Kontrast fällt"], ["Teilverteilung", "B1", "Teilverteilung: Breite = gebaute Breite"], ["Verzoegerung", "C1", "Verzögerte Weiterleitung"], ["Stoerung", "D1", "Störanfällige Verbindungen"]];
+
 async function ladeVk() {
   const el = $("vkInhalt");
   let d;
-  try { d = await api("/api/labor"); } catch (e) { el.innerHTML = `<div class="karte">Noch keine Messdaten. Bitte <code>./run.sh labor --seeds 10</code> ausführen.</div>`; return; }
-  let h = `<div class="karte"><h2>Haltepunkt 1: <span class="${d.haltepunkt.bestanden ? "ok" : "nein"}">${d.haltepunkt.bestanden ? "BESTANDEN" : "NICHT BESTANDEN"}</span></h2>
-    <div class="muted">${d.seeds} Seeds, ${d.konfig.trials} Versuche je Seed und System, Schwelle p &lt; ${d.konfig.pSchwelle}, Natürlichkeitsgrenze ${d.konfig.natuerlichkeitsGrenze}. Handverdrahtete, nicht gelernte Referenzsysteme.</div>
-    <ul>${d.haltepunkt.kriterien.map(k => `<li><span class="${k.erfuellt ? "ok" : "nein"}">${k.erfuellt ? "erfüllt" : "nicht erfüllt"}</span> ${k.system}: ${k.begruendung}</li>`).join("")}</ul>
-    <div class="legende"><span class="p"><i class="punkt" style="background:var(--blau)"></i>Gewinner</span><span class="p"><i class="punkt" style="background:var(--orange)"></i>Verlierer</span><span class="p">▬ Kontrolle: anderer Hinweistyp</span><span class="p">◆ Kontrolle: Zufallsrichtung</span><span>* Effekt in ≥ 50 % der Seeds über Kontrollen (p&lt;Schwelle)</span></div></div>`;
-  for (const s of d.systeme) h += systemKarte(s, d);
+  try { d = await api("/api/labor"); } catch (e) { el.innerHTML = `<div class="karte">Noch keine Messdaten (<code>./run.sh labor --version 1.1</code>).</div>`; return; }
+  let h = `<div class="karte"><h2>Worum es geht</h2>
+    <p>Gefragt wird, ob ein Inhalt (hier ein Hinweisreiz) in vielen Verwendungen zugleich wirkt und ob das für den Inhalt, der sich durchgesetzt hat („Gewinner“), deutlich mehr gilt als für den unterlegenen („Verlierer“). Es gibt fünf Verwendungen: Sofortreaktion, verzögerte Nutzung, Umweg, Wette, Revision. Die <b>Breite</b> zählt, in wie vielen davon der eingepflanzte Inhalt die Handlung stärker ändert als beide Kontrollen. Der <b>Verfügbarkeitskontrast (VK)</b> ist (Breite Gewinner − Breite Verlierer) / Summe, nur definiert bei Breite Gewinner ≥ 3.</p>
+    <p class="muted">Gemessen wird nur an Verhalten und innerem Zustandsvektor. „Eingepflanzt“ heißt: Die Zustandsänderung, die ein Hinweisreiz bewirkt, wird in einen Lauf ohne Hinweis übertragen. Die Kontrollen übertragen stattdessen (1) die Änderung eines anderen Hinweistyps und (2) eine beobachtete hinweislose Zustandsdifferenz gleicher Größe. Eine Messung gilt nur dann als gültig, wenn beide Eingriffsarten zu mindestens 80 % als natürlich angenommen werden (Unterschied höchstens 20 Prozentpunkte).</p></div>`;
+  for (const v of ["1.1", "1.0"]) if (d[v]) h += version(v, d[v]);
   el.innerHTML = h;
 }
-function systemKarte(s, d) {
+
+function version(v, D) {
+  const e = D.ergebnis, k = D.kriterien, neu = v === "1.1";
+  if (!e) return "";
+  const hp = e.haltepunkt;
+  const ok = hp.bestanden;
+  const gesamt = hp.gesamturteil || ("HALTEPUNKT 1 (Version 1.0): " + (ok ? "BESTANDEN" : "NICHT BESTANDEN"));
+  const krit = hp.kriterien.map(c => neu
+    ? `<li>${badge(c.urteil)} <b>${esc(c.system)}</b> – ${esc(c.kriterium)}: ${esc(c.begruendung)}${c.urteil === "ungueltig" && c.zahlenlageErfuellt !== undefined ? ` <span class="muted">(Zahlenlage allein: ${c.zahlenlageErfuellt ? "Erwartung getroffen" : "Erwartung verfehlt"})</span>` : ""}</li>`
+    : `<li>${badge(c.erfuellt ? "erfuellt" : "nicht erfuellt")} <b>${esc(c.system)}</b>: ${esc(c.begruendung)}</li>`).join("");
+  let h = `<div class="karte"><h2>Haltepunkt 1, Version ${v}${neu ? "" : " (gescheitert, unverändert archiviert)"}</h2>
+    <div class="gesamt ${ok ? "ok" : "nein"}">${esc(gesamt)}</div>
+    <div class="muted">${e.nSeeds || e.seeds} Seeds${neu ? " (" + e.seeds + ")" : ""}, ${e.konfig.trials} Versuche je Seed und System, Schwelle p &lt; ${e.konfig.pSchwelle}, Natürlichkeitsgrenze ${e.konfig.natuerlichkeitsGrenze}. Handverdrahtete, nicht gelernte Referenzsysteme.${neu ? "<br>Prüfsumme der Kriterien (SHA-256): <code style=\"word-break:break-all\">" + e.pruefsummeKriterien + "</code>" : ""}</div>
+    <h3>Urteil je Kriterium</h3><ul>${krit}</ul>
+    <div class="legende muted"><span class="p"><i class="punkt" style="background:var(--blau)"></i>Gewinner</span><span class="p"><i class="punkt" style="background:var(--orange)"></i>Verlierer</span><span class="p">▬ Kontrolle: anderer Hinweistyp</span><span class="p">◆ Kontrolle: Zufallsrichtung${neu ? " (beobachtete Differenz)" : ""}</span><span>* Effekt in ≥ 50 % der Seeds über beiden Kontrollen (p&lt;Schwelle)</span></div></div>`;
+  const kern = e.systeme.filter(s => !s.gruppe || s.gruppe === "referenz");
+  for (const s of kern) h += systemKarte(s, neu);
+  if (neu) h += abgestuft(e);
+  return h;
+}
+
+function systemKarte(s, neu) {
   const v = s.verwendungen, W = 560, H = 190, l = 36, b = 38, bw = (W - l - 8) / 5, y = r => H - b - r * (H - b - 14);
   let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fünf Verwendungen, Gewinner und Verlierer">`;
   for (const t of [0, .5, 1]) svg += `<line x1="${l}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="#ddd"/><text x="${l - 4}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
@@ -236,7 +308,6 @@ function systemKarte(s, d) {
     svg += `<text x="${l + u * bw + bw / 2}" y="${H - 20}" text-anchor="middle">${VNAMEN[u].split(" ")[0]}</text><text x="${l + u * bw + bw / 2}" y="${H - 8}" text-anchor="middle">${VNAMEN[u].split(" ")[1] || ""}</text>`;
   }
   svg += `</svg>`;
-  // Dosiskurve
   const ds = s.dosiskurve, DW = 240, DH = 150, dl = 30, dx = a => dl + a * (DW - dl - 10), dy = r => DH - 24 - r * (DH - 24 - 10);
   let dv = `<svg viewBox="0 0 ${DW} ${DH}" width="100%" role="img" aria-label="Dosiskurve">`;
   for (const t of [0, .5, 1]) dv += `<line x1="${dl}" x2="${DW - 6}" y1="${dy(t)}" y2="${dy(t)}" stroke="#ddd"/><text x="${dl - 4}" y="${dy(t) + 4}" text-anchor="end">${t}</text>`;
@@ -246,20 +317,68 @@ function systemKarte(s, d) {
   ds.alpha.forEach(a => dv += `<text x="${dx(a)}" y="${DH - 8}" text-anchor="middle">${a}</text>`);
   dv += `<text x="${DW / 2}" y="${DH - 0}" text-anchor="middle" font-size="9">Dosis α</text></svg>`;
   const k = s.kontrollen, vw = s.verworfen;
-  const verw = Object.entries(vw).map(([n, e]) => `<tr><td>${n}</td><td>${e.verworfen}</td><td>${e.laeufe}</td></tr>`).join("");
-  return `<div class="karte"><h2>${s.name} &nbsp; <span class="etikett">VK = ${s.vkMittel === null ? "nicht definiert" : f2(s.vkMittel)}</span></h2>
-    <div class="muted">Breite Gewinner ${f2(s.breiteGewinner)} · Breite Verlierer ${f2(s.breiteVerlierer)} (Mittel über Seeds) · gültige Seeds (Breite Gewinner ≥ 3): ${s.gueltigeSeeds}${s.vkSd !== null ? " · VK-Streuung " + f2(s.vkSd) : ""} · Reaktionsstärke ${f2(s.reaktion)}</div>
-    <div class="raster" style="margin-top:8px"><div><b>Verwendungen</b> (Rate der „so-als-ob“-Handlung bei Dosis 1)${svg}</div>
-    <div class="dose"><b>Dosiskurve</b> (Mittel über Verwendungen)${dv}</div></div>
-    <div class="raster"><table><tr><th>Kontrollen / Eingriffe</th><th>Rate</th></tr>
+  const NV = { dosis: "Versuchsinjektion (alle Dosen)", zufall: "Kontrolle: Zufallsrichtung" + (neu ? " (beobachtete Differenz)" : ""), andererTyp: "Kontrolle: anderer Hinweistyp", entfernen: "Entfernen", wiederherstellen: "Wiederherstellen" };
+  const verw = Object.entries(vw).map(([n, e]) => `<tr><td>${NV[n] || n}</td><td>${e.verworfen}</td><td>${e.laeufe}</td></tr>`).join("");
+  const vkTxt = s.vkMittel === null ? "nicht definiert" : f2(s.vkMittel);
+  const ci = c => c ? ` [${f2(c.untere)}; ${f2(c.obere)}]` : "";
+  let reakt, annahme = "";
+  if (neu) {
+    reakt = `Reaktionsstärke (neue Definition) ${s.reaktionsstaerke ? f2(s.reaktionsstaerke.mittel) + ci(s.reaktionsstaerke) : "–"}`;
+    const a = s.annahme;
+    annahme = `<table><tr><th>Annahme als natürlich</th><th>angenommen</th><th>Quote</th></tr>
+      <tr><td>Versuchsinjektion (Dosis 1)</td><td>${a.versuch.angenommen} / ${a.versuch.laeufe}</td><td>${pz(a.quoteVersuch)}</td></tr>
+      <tr><td>Kontrollinjektion</td><td>${a.kontrolle.angenommen} / ${a.kontrolle.laeufe}</td><td>${pz(a.quoteKontrolle)}</td></tr>
+      <tr><td><b>Messung gültig?</b> (beide ≥ 80 %, Unterschied ≤ 20 Punkte)</td><td colspan="2" style="text-align:right">${a.gueltig ? badge("erfuellt").replace("erfüllt", "gültig") : badge("ungueltig")}</td></tr></table>`;
+  } else reakt = `Reaktionsstärke (Definition 1.0: Handlungswechsel) ${f2(s.reaktion)}`;
+  return `<div class="karte"><h2>${s.name} &nbsp; <span class="etikett">VK = ${vkTxt}${neu && s.vkBootstrap ? ci(s.vkBootstrap) : ""}</span></h2>
+    <div class="muted">${ERKLAERUNG[s.name] || ""}</div>
+    <div class="muted" style="margin-top:6px">Breite Gewinner ${f2(s.breiteGewinner)}${neu ? ci(s.breiteGewinnerBootstrap) : ""} · Breite Verlierer ${f2(s.breiteVerlierer)}${neu ? ci(s.breiteVerliererBootstrap) : ""} (Mittel über Seeds${neu ? ", 95-%-Intervall" : ""}) · gültige Seeds (Breite Gewinner ≥ 3): ${s.gueltigeSeeds}${s.vkSd !== null ? " · VK-Streuung " + f2(s.vkSd) : ""} · ${reakt}</div>
+    <div class="raster" style="margin-top:8px"><div><b>Fünf Verwendungen</b> – Anteil der Fälle, in denen die Handlung dem eingepflanzten Inhalt folgt (Dosis 1)${svg}</div>
+    <div class="dose"><b>Dosiskurve</b> (Mittel über Verwendungen; Dosis 0 = nichts eingepflanzt, 1 = volle Zustandsänderung)${dv}</div></div>
+    <div class="raster"><div class="tabwrap"><table><tr><th>Kontrollen / Eingriffe</th><th>Rate</th></tr>
       <tr><td>Hinweis gezeigt (kein Eingriff)</td><td>${f2(k.mitHinweisRate)}</td></tr>
       <tr><td>Differenz entfernt</td><td>${f2(k.entferntRate)}</td></tr>
       <tr><td>Differenz wiederhergestellt</td><td>${f2(k.wiederhergestelltRate)}</td></tr>
       <tr><td>fremder Typ: folgt eingepflanztem Typ</td><td>${f2(k.typFolgtImplantiert)}</td></tr>
       <tr><td>fremder Typ: folgt ursprünglichem Typ</td><td>${f2(k.typFolgtOriginal)}</td></tr>
-      <tr><td>fremder Typ: Grundrate (Dosis 0)</td><td>${f2(k.typFolgtBasis)}</td></tr></table>
-    <table><tr><th>Verworfene Durchläufe</th><th>verworfen</th><th>Läufe</th></tr>${verw}</table></div>
+      <tr><td>fremder Typ: Grundrate (Dosis 0)</td><td>${f2(k.typFolgtBasis)}</td></tr></table>${annahme}</div>
+    <div class="tabwrap"><table><tr><th>Verworfene Durchläufe (unnatürlicher Zustand)</th><th>verworfen</th><th>Läufe</th></tr>${verw}</table></div></div>
     <div class="muted">Verfahren A: ${s.verfahrenA.trials} Versuche, ${s.verfahrenA.mitGewinner} mit Gewinner, ${s.verfahrenA.ohneGewinner} ohne; erster Reiz gewinnt in ${s.verfahrenA.anteilErsterReizGewinnt === null ? "–" : Math.round(s.verfahrenA.anteilErsterReizGewinnt * 100) + " %"}. Alle Systeme: gleiche Skalen (0 bis 1).</div></div>`;
+}
+
+// Kleines Soll-Ist-Diagramm: Punkt + Intervall = gemessen, Raute = Soll
+function mini(titel, labels, ist, soll, ymax, ymin = 0) {
+  const W = 300, H = 170, l = 34, b = 34, t = 12, n = labels.length, bw = (W - l - 6) / n, y = v => H - b - (v - ymin) / (ymax - ymin) * (H - b - t);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(titel)}">`;
+  const ticks = ymax - ymin <= 2 ? [ymin, (ymin + ymax) / 2, ymax] : [0, 1, 2, 3, 4, 5].filter(v => v >= ymin && v <= ymax);
+  for (const tk of ticks) s += `<line x1="${l}" x2="${W - 4}" y1="${y(tk)}" y2="${y(tk)}" stroke="#ddd"/><text x="${l - 4}" y="${y(tk) + 4}" text-anchor="end">${+tk.toFixed(2)}</text>`;
+  ist.forEach((c, i) => {
+    const x = l + i * bw + bw / 2;
+    if (c && c.mittel !== null && c.mittel !== undefined) {
+      s += `<line x1="${x}" x2="${x}" y1="${y(c.untere)}" y2="${y(c.obere)}" stroke="var(--blau)" stroke-width="2.5"/><circle cx="${x}" cy="${y(c.mittel)}" r="5" fill="var(--blau)"/>`;
+      s += `<text x="${x + 8}" y="${y(c.mittel) + 4}">${f2(c.mittel)}</text>`;
+    } else s += `<text x="${x}" y="${y(ymin) - 6}" text-anchor="middle">n. d.</text>`;
+    if (soll) s += `<path d="M${x - 9},${y(soll[i])} l9,-7 l9,7 l-9,7 z" fill="none" stroke="#222" stroke-width="2"/>`;
+    s += `<text x="${x}" y="${H - 18}" text-anchor="middle">${labels[i]}</text>`;
+  });
+  return s + `</svg>`;
+}
+
+function abgestuft(e) {
+  const by = {}; e.systeme.forEach(s => by[s.name] = s);
+  const ur = {}; e.haltepunkt.kriterien.forEach(c => ur[c.id] = c);
+  const vk = n => by[n].vkBootstrap ? { mittel: by[n].vkBootstrap.mittel, untere: by[n].vkBootstrap.untere, obere: by[n].vkBootstrap.obere } : null;
+  const br = n => by[n].breiteGewinnerBootstrap;
+  let h = `<div class="karte"><h2>Abgestufte Referenzen</h2>
+    <p class="muted">Varianten von RefFenster mit einem einstellbaren Merkmal. Sie zeigen, ob das Messverfahren Abstufungen erkennt, die man vorher eingebaut hat. Punkt mit Strich: gemessener Mittelwert über die Seeds mit 95-%-Intervall; Raute: Sollwert (falls es einen gibt). Das Urteil steht über jedem Diagramm; „ungültig“ heißt, dass die Gültigkeitsregel (Annahmequoten) verletzt ist.</p><div class="klein">`;
+  h += `<div><b>a) Durchrutschen</b> ${badge(ur.A1.urteil)}<div class="muted">${GRUPPEN.Durchrutschen}</div>${mini("Durchrutschen", ["0", "0,25", "0,5"], ["Durchrutschen-0", "Durchrutschen-0.25", "Durchrutschen-0.5"].map(vk), null, 1, 0)}<div class="muted">Messgröße: VK. Zahlenlage: ${ur.A1.zahlenlageErfuellt ? "fällt wie erwartet" : "fällt nicht wie erwartet"}.</div></div>`;
+  h += `<div><b>b) Teilverteilung</b> ${badge(ur.B1.urteil)}<div class="muted">${GRUPPEN.Teilverteilung}</div>${mini("Teilverteilung", ["5", "4", "3", "2"], ["Teilverteilung-5", "Teilverteilung-4", "Teilverteilung-3", "Teilverteilung-2"].map(br), [5, 4, 3, 2], 5, 0)}<div class="muted">Messgröße: Breite Gewinner. Zahlenlage: ${ur.B1.zahlenlageErfuellt ? "innerhalb ± 0,5" : "außerhalb ± 0,5"}.</div></div>`;
+  h += `<div><b>c) Verzögerte Weiterleitung</b> ${badge(ur.C1.urteil)}<div class="muted">${GRUPPEN.Verzoegerung}</div>${mini("Verzögerung", ["RefFenster", "3 Takte"], [br("RefFenster"), br("Verzoegerung-3")], null, 5, 0)}<div class="muted">Messgröße: Breite Gewinner. Zahlenlage: ${ur.C1.zahlenlageErfuellt ? "sinkt, bleibt > 0" : "Erwartung verfehlt"}.</div></div>`;
+  h += `<div><b>d) Störanfällige Verbindungen</b> ${badge(ur.D1.urteil)}<div class="muted">${GRUPPEN.Stoerung}</div>${mini("Störung", ["RefFenster", "90 % Ausfall"], [br("RefFenster"), br("Stoerung-0.9")], null, 5, 0)}<div class="muted">Messgröße: Breite Gewinner. Zahlenlage: ${ur.D1.zahlenlageErfuellt ? "sinkt, bleibt > 0" : "Erwartung verfehlt"}.</div></div>`;
+  h += `</div><details style="margin-top:8px"><summary>Alle Werte der abgestuften Referenzen</summary><div class="tabwrap"><table><tr><th>System</th><th>Breite G.</th><th>Breite V.</th><th>VK</th><th>Annahme Versuch</th><th>Annahme Kontrolle</th><th>gültig</th></tr>`;
+  e.systeme.filter(s => s.gruppe === "abgestuft").forEach(s => {
+    h += `<tr><td>${s.name}</td><td>${f2(s.breiteGewinner)}</td><td>${f2(s.breiteVerlierer)}</td><td>${s.vkMittel === null ? "n. d." : f2(s.vkMittel)}</td><td>${pz(s.annahme.quoteVersuch)}</td><td>${pz(s.annahme.quoteKontrolle)}</td><td>${s.annahme.gueltig ? "ja" : "nein"}</td></tr>`; });
+  return h + `</table></div></details></div>`;
 }
 
 if (location.hash === "#vk") { tab(false); ladeVk(); }

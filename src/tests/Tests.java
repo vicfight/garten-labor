@@ -139,7 +139,8 @@ public final class Tests {
         Path tmp = Files.createTempDirectory("garten-test");
         String id = Simulation.fuehreAus(new Config(), 1, "regel", 30, tmp.resolve("runs"), "testlauf");
         Files.createDirectories(tmp.resolve("labor"));
-        Files.writeString(tmp.resolve("labor").resolve("ergebnis.json"), "{\"systeme\":[]}");
+        Files.createDirectories(tmp.resolve("labor/v1.1"));
+        Files.writeString(tmp.resolve("labor/v1.1/ergebnis.json"), "{\"systeme\":[]}");
         HttpServer s = Server.starte(tmp, false, 0);
         try {
             check(s.getAddress().getAddress().isLoopbackAddress(), "Server bindet standardmaessig nur an 127.0.0.1");

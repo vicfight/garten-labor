@@ -43,6 +43,10 @@ public final class Main {
                 System.out.println("Version 1.0 ist archiviert (labor/v1.0/, Commit 41f9642) und wird nicht neu gerechnet. Benutzung: run.sh labor --version 1.1");
                 System.exit(1);
             }
+            case "export" -> {
+                java.nio.file.Path p = web.Export.main(basis);
+                System.out.println("Geschrieben: " + p + " (" + java.nio.file.Files.size(p) / 1024 + " KB)");
+            }
             case "kalibrierung" -> System.exit(labor.Kalibrierung.main(basis, Integer.parseInt(arg(a, "--seeds", "100"))));
             case "annahme" -> System.exit(labor.Annahme.main(basis, Integer.parseInt(arg(a, "--seeds", "5"))));
             default -> { hilfe(); System.exit(1); }
@@ -55,6 +59,7 @@ public final class Main {
                   run.sh sim --agent zufall|regel --seed N --takte N --kopplung lokal|verteilt|situativ [--id NAME]
                   run.sh web [--lan] [--port N]
                   run.sh labor --version 1.1
-                  run.sh kalibrierung [--seeds N]""");
+                  run.sh kalibrierung [--seeds N]
+                  run.sh export""");
     }
 }

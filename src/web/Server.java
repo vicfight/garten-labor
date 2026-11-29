@@ -11,7 +11,7 @@ import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
-/** Rein lesender Server: nur GET, liest ausschliesslich Dateien unter runs/ und labor/ergebnis.json. */
+/** Rein lesender Server: nur GET, liest ausschliesslich Dateien unter runs/ und labor/v1.0, labor/v1.1 (ergebnis.json, kriterien.json). */
 public final class Server {
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9_.-]{1,80}");
     private final Path basis;
@@ -45,9 +45,9 @@ public final class Server {
             } else if (pfad.equals("/api/runs")) {
                 json(ex, 200, Json.schreibe(laufListe()));
             } else if (pfad.equals("/api/labor")) {
-                Path p = basis.resolve("labor").resolve("ergebnis.json");
-                if (!Files.isRegularFile(p)) fehler(ex, 404, "labor/ergebnis.json fehlt (run.sh labor)");
-                else json(ex, 200, Files.readString(p, StandardCharsets.UTF_8));
+                String j = laborJson(basis);
+                if (j == null) fehler(ex, 404, "keine Messergebnisse (run.sh labor --version 1.1)");
+                else json(ex, 200, j);
             } else if (pfad.startsWith("/api/run/")) {
                 String[] t = pfad.substring("/api/run/".length()).split("/");
                 if (t.length != 2 || !ID.matcher(t[0]).matches() || t[0].contains("..")) { fehler(ex, 404, "unbekannt"); return; }
@@ -63,6 +63,22 @@ public final class Server {
         } catch (Exception e) {
             fehler(ex, 500, "Fehler: " + e.getClass().getSimpleName());
         }
+    }
+
+    /** {"1.0":{"kriterien":..,"ergebnis":..},"1.1":{...}} aus labor/v1.0 und labor/v1.1 (nur diese Dateien); null, wenn nichts vorhanden. */
+    public static String laborJson(Path basis) throws IOException {
+        StringBuilder sb = new StringBuilder("{");
+        boolean any = false;
+        for (String v : new String[]{"1.0", "1.1"}) {
+            Path d = basis.resolve("labor").resolve("v" + v);
+            Path e = d.resolve("ergebnis.json"), k = d.resolve("kriterien.json");
+            if (!Files.isRegularFile(e)) continue;
+            if (any) sb.append(',');
+            sb.append('"').append(v).append("\":{\"ergebnis\":").append(Files.readString(e, StandardCharsets.UTF_8))
+              .append(",\"kriterien\":").append(Files.isRegularFile(k) ? Files.readString(k, StandardCharsets.UTF_8) : "null").append('}');
+            any = true;
+        }
+        return any ? sb.append('}').toString() : null;
     }
 
     private List<Object> laufListe() throws IOException {
