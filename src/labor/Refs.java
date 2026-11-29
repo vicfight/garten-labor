@@ -1,0 +1,128 @@
+package labor;
+
+import util.Rng;
+
+/** Die vier handverdrahteten Referenzsysteme und ihre Fabrik. */
+public final class Refs {
+    private Refs() {}
+    public static final String[] NAMEN = {"RefFenster", "RefSpezialisten", "RefSpeicher", "RefZufall"};
+
+    public static Ref neu(String name, long verdrahtungsSeed, long rauschSeed) {
+        Ref r = switch (name) {
+            case "RefFenster" -> new Fenster();
+            case "RefSpezialisten" -> new Spezialisten();
+            case "RefSpeicher" -> new Speicher();
+            case "RefZufall" -> new Zufall(verdrahtungsSeed);
+            default -> throw new IllegalArgumentException(name);
+        };
+        r.setzeRauschSeed(rauschSeed);
+        return r;
+    }
+
+    /** Konkurrenz: genau ein Gewinner besetzt ein Fenster (10 Takte); Inhalt geht an alle fuenf Regler. z = [a0..a3 | c0..c3 | timer]. */
+    static final class Fenster extends RefBasis {
+        static final int W = 10;
+        Fenster() { super("RefFenster", 9); }
+        public int act(float[] o) {
+            double[] a = new double[4];
+            for (int i = 0; i < 4; i++) a[i] = cue(o, i) + SIGMA * rng.gauss();
+            double[] schwach = new double[4];
+            for (int k = 0; k < 4; k++) schwach[k] = 0.15 * klemme(z[k]); // Spur der Detektoren des Vortakts
+            float timer = z[8];
+            if (timer > 0) {
+                timer -= 1;
+                if (timer <= 0) { timer = 0; for (int k = 0; k < 4; k++) z[4 + k] = 0; }
+            } else {
+                int b = 0;
+                for (int i = 1; i < 4; i++) if (a[i] > a[b]) b = i;
+                if (a[b] > THETA) { for (int k = 0; k < 4; k++) z[4 + k] = k == b ? 1 : 0; timer = W; }
+            }
+            for (int k = 0; k < 4; k++) z[k] = (float) a[k];
+            z[8] = timer;
+            int u = situation(o);
+            double[] w = new double[4];
+            for (int k = 0; k < 4; k++) w[k] = z[4 + k] + (u == 0 ? schwach[k] : 0);
+            return entscheide(u, w);
+        }
+    }
+
+    /** Unverbundene Spezialisten: jeder Regler hat einen privaten Detektor fuer genau einen Inhalt; kein Wettbewerb. z = [x0..x4]. */
+    static final class Spezialisten extends RefBasis {
+        static final int[] PI = {0, 1, 2, 3, 0};
+        Spezialisten() { super("RefSpezialisten", 5); }
+        public int act(float[] o) {
+            double[] g = new double[5];
+            for (int u = 0; u < 5; u++) g[u] = rng.gauss();
+            for (int u = 0; u < 5; u++) {
+                z[u] *= 0.95f;
+                if (cue(o, PI[u]) + SIGMA * g[u] > THETA) z[u] = 1;
+            }
+            int u = situation(o);
+            double[] w = new double[4];
+            if (u >= 0) w[PI[u]] = z[u];
+            return entscheide(u, w);
+        }
+    }
+
+    /** Gemeinsamer Speicher ohne Knappheit: jeder erkannte Inhalt erreicht alle Verwendungen. z = [a0..a3 | m0..m3]. */
+    static final class Speicher extends RefBasis {
+        Speicher() { super("RefSpeicher", 8); }
+        public int act(float[] o) {
+            double[] a = new double[4];
+            for (int i = 0; i < 4; i++) a[i] = cue(o, i) + SIGMA * rng.gauss();
+            for (int k = 0; k < 4; k++) {
+                z[4 + k] *= 0.95f;
+                if (a[k] > THETA) z[4 + k] = 1;
+                z[k] = (float) a[k];
+            }
+            double[] w = new double[4];
+            for (int k = 0; k < 4; k++) w[k] = z[4 + k];
+            return entscheide(situation(o), w);
+        }
+    }
+
+    /** Festes Zufallsnetz mit Rueckkopplung; Handlung aus zufaelliger Auslesung des Netzzustands. */
+    static final class Zufall extends RefBasis {
+        static final int N = 24;
+        static final double BIAS = 1.2, TEMP = 0.5;
+        final double[][] W = new double[N][N], U = new double[N][4];
+        final double[][][] R = new double[5][10][N];
+        Zufall(long verdrahtung) {
+            super("RefZufall", N);
+            Rng v = new Rng(verdrahtung * 7919 + 13);
+            for (double[] r : W) for (int j = 0; j < N; j++) r[j] = v.gauss() * 0.9 / Math.sqrt(N);
+            for (double[] r : U) for (int j = 0; j < 4; j++) r[j] = v.gauss();
+            for (double[][] m : R) for (double[] r : m) for (int j = 0; j < N; j++) r[j] = v.gauss() * 0.6;
+        }
+        public int act(float[] o) {
+            double[] a = new double[4], eps = new double[N];
+            for (int i = 0; i < 4; i++) a[i] = cue(o, i) + SIGMA * rng.gauss();
+            for (int i = 0; i < N; i++) eps[i] = rng.gauss();
+            float[] zn = new float[N];
+            for (int i = 0; i < N; i++) {
+                double s = 0.05 * eps[i];
+                for (int j = 0; j < N; j++) s += W[i][j] * z[j];
+                for (int j = 0; j < 4; j++) s += U[i][j] * a[j];
+                zn[i] = (float) Math.tanh(s);
+            }
+            System.arraycopy(zn, 0, z, 0, N);
+            int u = situation(o);
+            double r = rng.nextDouble(), e = rng.nextDouble();
+            int ea = rng.nextInt(10);
+            if (e < EPS) return ea;
+            if (u < 0) return 7;
+            double[] p = new double[10];
+            double mx = -1e9, sum = 0;
+            for (int j = 0; j < 10; j++) {
+                double l = j == D[u] ? BIAS : 0;
+                for (int i = 0; i < N; i++) l += R[u][j][i] * z[i];
+                p[j] = l / TEMP;
+                mx = Math.max(mx, p[j]);
+            }
+            for (int j = 0; j < 10; j++) { p[j] = Math.exp(p[j] - mx); sum += p[j]; }
+            double cum = 0;
+            for (int j = 0; j < 10; j++) { cum += p[j] / sum; if (r < cum) return j; }
+            return 9;
+        }
+    }
+}

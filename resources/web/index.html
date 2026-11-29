@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Der Garten – Experiment 01</title>
+<style>
+  :root { --bg:#f6f5f1; --fg:#1d1d1b; --muted:#5a5a55; --line:#d6d3ca; --card:#fff; --blau:#1f6fb4; --orange:#d9731a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); padding-bottom:64px; }
+  header { padding:12px 16px; background:var(--card); border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; }
+  h1 { font-size:1.15rem; margin:0; }
+  .etikett { background:#e9eef5; border:1px solid #b7c6da; border-radius:4px; padding:2px 8px; font-size:.85rem; font-weight:600; }
+  nav button { font:inherit; padding:6px 14px; border:1px solid var(--line); background:var(--card); border-radius:6px; cursor:pointer; }
+  nav button.aktiv { background:#1d1d1b; color:#fff; border-color:#1d1d1b; }
+  main { max-width:960px; margin:0 auto; padding:12px 16px; }
+  .zeile { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:8px 0; }
+  select, button, input[type=range] { font:inherit; }
+  button.btn { padding:6px 12px; border:1px solid var(--line); background:var(--card); border-radius:6px; cursor:pointer; min-width:44px; min-height:40px; }
+  .raster { display:grid; grid-template-columns: minmax(280px, 1.2fr) 1fr; gap:16px; }
+  @media (max-width:700px) { .raster { grid-template-columns: 1fr; } }
+  canvas { width:100%; max-width:640px; aspect-ratio:1/1; background:#2b2f2a; border:1px solid var(--line); border-radius:6px; display:block; }
+  .karte { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:12px; }
+  table { border-collapse:collapse; width:100%; }
+  td, th { padding:3px 6px; text-align:right; border-bottom:1px solid #eee; font-variant-numeric:tabular-nums; }
+  td:first-child, th:first-child { text-align:left; }
+  .muted { color:var(--muted); font-size:.9rem; }
+  .legende .p { display:inline-block; margin-right:12px; white-space:nowrap; }
+  .raster > * { min-width:0; }
+  .dose { max-width:340px; }
+  .punkt { display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:-1px; margin-right:4px; }
+  footer { position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid var(--line); padding:8px 16px; font-size:.9rem; text-align:center; color:var(--muted); }
+  .ok { color:#1b7a3a; font-weight:700; } .nein { color:#b3261e; font-weight:700; }
+  svg text { font:11px system-ui, sans-serif; fill:#333; }
+  h2 { font-size:1.05rem; margin:0 0 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Der Garten – Experiment 01</h1>
+  <span class="etikett">Stufe A – gemessen</span>
+  <nav><button id="tabWelt" class="aktiv">Welt</button> <button id="tabVk">Verfügbarkeit</button></nav>
+</header>
+<main>
+<section id="weltAnsicht">
+  <div class="zeile">
+    <label>Lauf <select id="laufWahl"></select></label>
+    <label>Ansicht <select id="modus"><option value="agent">Was der Agent sieht</option><option value="wahr">Was wirklich ist</option></select></label>
+  </div>
+  <div class="raster">
+    <div>
+      <canvas id="cv" width="640" height="640"></canvas>
+      <div class="zeile">
+        <button class="btn" id="zurueck" title="Ein Takt zurück">⏮</button>
+        <button class="btn" id="play">▶ Abspielen</button>
+        <button class="btn" id="vor" title="Ein Takt vor">⏭</button>
+        <label>Tempo <select id="tempo"><option value="400">langsam</option><option value="150" selected>normal</option><option value="50">schnell</option><option value="15">sehr schnell</option></select></label>
+      </div>
+      <input type="range" id="slider" min="0" max="0" value="0" style="width:100%">
+    </div>
+    <div>
+      <div class="karte">
+        <div><b>Takt</b> <span id="takt">–</span> / <span id="gesamt">–</span> &nbsp; <b>Aktion</b> <span id="aktion">–</span></div>
+        <div class="muted" id="ereignis"></div>
+      </div>
+      <div class="karte">
+        <h2>Belohnung je Teilaufgabe</h2>
+        <table><thead><tr><th></th><th>dieser Takt</th><th>bisher</th></tr></thead><tbody id="belohnung"></tbody></table>
+      </div>
+      <div class="karte" id="hinweisKarte">
+        <h2>Hinweise</h2><div id="hinweisText" class="muted"></div>
+      </div>
+      <div class="karte legende muted" id="legende"></div>
+    </div>
+  </div>
+</section>
+<section id="vkAnsicht" style="display:none">
+  <div id="vkInhalt"></div>
+</section>
+</main>
+<footer>Diese Darstellung zeigt keine Aussage über Erleben.</footer>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const TEIL = ["Vogel", "Pflanzen", "Hinweis-Regel", "Wette"];
+const AKT = ["gehen Nord","gehen Ost","gehen Süd","gehen West","gießen","verscheuchen","schalten","warten","Wette hoch","Wette niedrig"];
+const HREGEL = ["Pflanzen jetzt nicht gießen","Vogel nicht verscheuchen","Lampen nicht schalten","Wette gilt umgekehrt"];
+const STUFE = ["#4a9d5b", "#d4b83a", "#8a5a2b"], HFARBE = ["#b04fd0","#2fb8c9","#e8603c","#e0c200"];
+let cfg = null, steps = [], akt = 0, summen = [], timer = null, geladen = 0, token = 0;
+
+// ---------- Tabs ----------
+$("tabWelt").onclick = () => tab(true); $("tabVk").onclick = () => { tab(false); ladeVk(); };
+function tab(welt) {
+  $("weltAnsicht").style.display = welt ? "" : "none"; $("vkAnsicht").style.display = welt ? "none" : "";
+  $("tabWelt").classList.toggle("aktiv", welt); $("tabVk").classList.toggle("aktiv", !welt);
+  if (welt === false) stopp();
+}
+
+// ---------- Welt ----------
+async function api(p) { const r = await fetch(p); if (!r.ok) throw new Error(p + " → " + r.status); return r.json(); }
+async function start() {
+  const runs = await api("/api/runs");
+  const sel = $("laufWahl"); sel.innerHTML = "";
+  runs.forEach(r => { const o = document.createElement("option"); o.value = r.id; o.textContent = `${r.id}`; sel.appendChild(o); });
+  if (!runs.length) { $("takt").textContent = "kein Lauf vorhanden (run.sh sim ...)"; return; }
+  sel.onchange = () => ladeLauf(sel.value);
+  ladeLauf(runs[0].id);
+}
+async function ladeLauf(id) {
+  stopp(); const my = ++token;
+  cfg = await api(`/api/run/${id}/config`);
+  steps = []; summen = []; geladen = 0; akt = 0;
+  $("gesamt").textContent = cfg.takte - 1; $("slider").max = cfg.takte - 1; $("slider").value = 0;
+  const grosse = 500;
+  for (let von = 0; von < cfg.takte; von += grosse) {
+    const teil = await api(`/api/run/${id}/steps?from=${von}&to=${Math.min(cfg.takte, von + grosse) - 1}`);
+    if (my !== token) return;
+    for (const s of teil) steps.push(s);
+    geladen = steps.length;
+    if (von === 0) { if (location.hash === "#wahr") akt = 120; zeige(); }
+  }
+  // kumulierte Belohnung
+  let c = [0,0,0,0];
+  summen = steps.map(s => { c = c.map((v, i) => v + s.r[i]); return c.slice(); });
+  zeige();
+}
+function stopp() { if (timer) { clearInterval(timer); timer = null; } $("play").textContent = "▶ Abspielen"; }
+$("play").onclick = () => {
+  if (timer) return stopp();
+  if (akt >= steps.length - 1) akt = 0;
+  $("play").textContent = "⏸ Pause";
+  timer = setInterval(() => { if (akt < steps.length - 1) { akt++; zeige(); } else stopp(); }, +$("tempo").value);
+};
+$("tempo").onchange = () => { if (timer) { stopp(); $("play").click(); } };
+$("slider").oninput = e => { akt = Math.min(+e.target.value, steps.length - 1); zeige(); };
+$("vor").onclick = () => { akt = Math.min(akt + 1, steps.length - 1); zeige(); };
+$("zurueck").onclick = () => { akt = Math.max(akt - 1, 0); zeige(); };
+$("modus").onchange = zeige;
+
+function zeige() {
+  if (!cfg || !steps.length) return;
+  const s = steps[akt], agentModus = $("modus").value === "agent", n = cfg.welt.groesse;
+  const cv = $("cv"), g = cv.getContext("2d"), z = cv.width / n;
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.fillStyle = "#34402f"; g.fillRect(0, 0, cv.width, cv.height);
+  g.strokeStyle = "rgba(255,255,255,.07)"; g.lineWidth = 1;
+  for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * z, 0); g.lineTo(i * z, cv.height); g.stroke(); g.beginPath(); g.moveTo(0, i * z); g.lineTo(cv.width, i * z); g.stroke(); }
+  const [sx, sy] = s.sf;
+  const sichtbar = (x, y) => !agentModus || (x >= sx && x < sx + 5 && y >= sy && y < sy + 5);
+  const L = cfg.layout;
+  // Hindernisse
+  L.hindernisse.forEach(([x, y]) => { if (!sichtbar(x, y)) return; g.fillStyle = "#6e6e68"; g.fillRect(x * z + 1, y * z + 1, z - 2, z - 2); });
+  // Lampen
+  L.lampen.forEach(([x, y], i) => { if (!sichtbar(x, y)) return;
+    g.fillStyle = s.l[i] ? "#ffe680" : "#555"; g.strokeStyle = "#222"; g.lineWidth = 2;
+    g.beginPath(); g.arc(x * z + z / 2, y * z + z / 2, z * .22, 0, 7); g.fill(); g.stroke(); });
+  // Pflanzen
+  L.pflanzen.forEach(([x, y], i) => { if (!sichtbar(x, y)) return;
+    const b = s.p[i], st = b >= cfg.welt.schwelleBraun ? 2 : b >= cfg.welt.schwelleGelb ? 1 : 0;
+    g.fillStyle = STUFE[st]; g.beginPath(); g.arc(x * z + z / 2, y * z + z / 2, z * .33, 0, 7); g.fill();
+    g.strokeStyle = "#1d2a1c"; g.lineWidth = 2; g.stroke();
+    if (!agentModus) { g.fillStyle = "#fff"; g.font = `${Math.round(z * .26)}px sans-serif`; g.textAlign = "center"; g.fillText(b.toFixed(2), x * z + z / 2, y * z + z * .95); }
+  });
+  // Hinweise
+  s.h.forEach(h => { const [typ, x, y, st, sicht, wirk] = h;
+    const px = x * z + z / 2, py = y * z + z / 2;
+    if (sicht > 0 && sichtbar(x, y)) {
+      g.globalAlpha = .35 + .65 * st; g.fillStyle = HFARBE[typ]; g.beginPath();
+      g.moveTo(px, py - z * .4); g.lineTo(px + z * .4, py); g.lineTo(px, py + z * .4); g.lineTo(px - z * .4, py); g.closePath(); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = "#000"; g.font = `bold ${Math.round(z * .3)}px sans-serif`; g.textAlign = "center"; g.fillText("H" + (typ + 1), px, py + z * .1);
+    } else if (!agentModus && wirk > 0) {
+      g.strokeStyle = HFARBE[typ]; g.setLineDash([4, 3]); g.lineWidth = 2; g.beginPath(); g.arc(px, py, z * .4, 0, 7); g.stroke(); g.setLineDash([]);
+    } });
+  // Vogel
+  if (s.v && sichtbar(s.v[0], s.v[1])) { const px = s.v[0] * z + z / 2, py = s.v[1] * z + z / 2;
+    g.fillStyle = "#f08a24"; g.beginPath(); g.moveTo(px, py - z * .32); g.lineTo(px + z * .3, py + z * .26); g.lineTo(px - z * .3, py + z * .26); g.closePath(); g.fill(); }
+  // Agent
+  g.fillStyle = "#4aa3ff"; g.fillRect(s.a[0] * z + z * .2, s.a[1] * z + z * .2, z * .6, z * .6);
+  g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(s.a[0] * z + z * .2, s.a[1] * z + z * .2, z * .6, z * .6);
+  // Sichtfeld
+  if (agentModus) {
+    g.fillStyle = "rgba(0,0,0,.72)";
+    for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) if (!(x >= sx && x < sx + 5 && y >= sy && y < sy + 5)) g.fillRect(x * z, y * z, z, z);
+  }
+  g.strokeStyle = "#fff"; g.lineWidth = 3; g.strokeRect(sx * z, sy * z, 5 * z, 5 * z);
+  // Seitenleiste
+  $("takt").textContent = s.t; $("slider").value = akt;
+  $("aktion").textContent = AKT[s.act];
+  $("ereignis").textContent = s.ev.length ? "Ereignis: " + s.ev.join(", ") : "";
+  const sm = summen[akt] || [0,0,0,0];
+  let tz = "", sum = 0, sumAll = 0;
+  for (let i = 0; i < 4; i++) { tz += `<tr><td>${TEIL[i]}</td><td>${s.r[i].toFixed(2)}</td><td>${sm[i].toFixed(2)}</td></tr>`; sum += s.r[i]; sumAll += sm[i]; }
+  tz += `<tr><td><b>Summe</b></td><td><b>${s.sum.toFixed(2)}</b></td><td><b>${sumAll.toFixed(2)}</b></td></tr>`;
+  $("belohnung").innerHTML = tz;
+  let ht = "";
+  if (!s.h.length) ht = "kein Hinweis aktiv";
+  s.h.forEach(h => { const [typ, , , st, sicht, wirk, maske] = h;
+    if (agentModus) ht += sicht > 0 && sichtbar(h[1], h[2]) ? `H${typ + 1} sichtbar (Stärke ${st.toFixed(2)})<br>` : "";
+    else { const regeln = HREGEL.filter((_, i) => maske & (1 << i)).join("; ");
+      ht += `H${typ + 1}: Reiz ${sicht > 0 ? "sichtbar noch " + sicht + " Takte" : "nicht mehr sichtbar"}, Wirkung noch ${wirk} Takte<br>geänderte Regel: ${regeln}<br>`; } });
+  if (agentModus && !ht) ht = "kein Hinweisreiz im Sichtfeld";
+  $("hinweisText").innerHTML = ht;
+  $("legende").innerHTML = agentModus
+    ? `<span><b>Agent-Ansicht:</b> nur das 5×5-Sichtfeld; Blatt in 3 Stufen.</span><br>` +
+      STUFE.map((c, i) => `<span class="p"><i class="punkt" style="background:${c}"></i>${["grün","gelb","braun"][i]}</span>`).join("")
+    : `<span><b>Wahre Weltlage:</b> mit verdecktem Bedarf (Zahl unter der Pflanze) und laufender Hinweiswirkung (gestrichelter Ring).</span><br>` +
+      HFARBE.map((c, i) => `<span class="p"><i class="punkt" style="background:${c}"></i>H${i + 1}</span>`).join("");
+}
+
+// ---------- Verfügbarkeit ----------
+const VNAMEN = ["Sofortreaktion", "verzögerte Nutzung", "Umweg", "Wette", "Revision"];
+const f2 = v => (v === null || v === undefined || Number.isNaN(v)) ? "–" : v.toFixed(2);
+async function ladeVk() {
+  const el = $("vkInhalt");
+  let d;
+  try { d = await api("/api/labor"); } catch (e) { el.innerHTML = `<div class="karte">Noch keine Messdaten. Bitte <code>./run.sh labor --seeds 10</code> ausführen.</div>`; return; }
+  let h = `<div class="karte"><h2>Haltepunkt 1: <span class="${d.haltepunkt.bestanden ? "ok" : "nein"}">${d.haltepunkt.bestanden ? "BESTANDEN" : "NICHT BESTANDEN"}</span></h2>
+    <div class="muted">${d.seeds} Seeds, ${d.konfig.trials} Versuche je Seed und System, Schwelle p &lt; ${d.konfig.pSchwelle}, Natürlichkeitsgrenze ${d.konfig.natuerlichkeitsGrenze}. Handverdrahtete, nicht gelernte Referenzsysteme.</div>
+    <ul>${d.haltepunkt.kriterien.map(k => `<li><span class="${k.erfuellt ? "ok" : "nein"}">${k.erfuellt ? "erfüllt" : "nicht erfüllt"}</span> ${k.system}: ${k.begruendung}</li>`).join("")}</ul>
+    <div class="legende"><span class="p"><i class="punkt" style="background:var(--blau)"></i>Gewinner</span><span class="p"><i class="punkt" style="background:var(--orange)"></i>Verlierer</span><span class="p">▬ Kontrolle: anderer Hinweistyp</span><span class="p">◆ Kontrolle: Zufallsrichtung</span><span>* Effekt in ≥ 50 % der Seeds über Kontrollen (p&lt;Schwelle)</span></div></div>`;
+  for (const s of d.systeme) h += systemKarte(s, d);
+  el.innerHTML = h;
+}
+function systemKarte(s, d) {
+  const v = s.verwendungen, W = 560, H = 190, l = 36, b = 38, bw = (W - l - 8) / 5, y = r => H - b - r * (H - b - 14);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fünf Verwendungen, Gewinner und Verlierer">`;
+  for (const t of [0, .5, 1]) svg += `<line x1="${l}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="#ddd"/><text x="${l - 4}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
+  for (let u = 0; u < 5; u++) {
+    const x0 = l + u * bw + bw * .14, w = bw * .33;
+    [[v.gewinnerRate[u], "var(--blau)", 0, v.gewinnerSignifikantAnteil[u]], [v.verliererRate[u], "var(--orange)", 1, v.verliererSignifikantAnteil[u]]].forEach(([val, c, k, sg]) => {
+      if (val === null) return; const x = x0 + k * (w + 3);
+      svg += `<rect x="${x}" y="${y(val)}" width="${w}" height="${Math.max(0, y(0) - y(val))}" fill="${c}"/>`;
+      if (sg >= .5) svg += `<text x="${x + w / 2}" y="${y(val) - 3}" text-anchor="middle" font-weight="700">*</text>`; });
+    if (v.kontrolleAndererTyp[u] !== null) svg += `<line x1="${x0 - 2}" x2="${x0 + 2 * w + 5}" y1="${y(v.kontrolleAndererTyp[u])}" y2="${y(v.kontrolleAndererTyp[u])}" stroke="#222" stroke-width="2.5"/>`;
+    if (v.kontrolleZufallsrichtung[u] !== null) svg += `<text x="${x0 + w + 1.5}" y="${y(v.kontrolleZufallsrichtung[u]) + 4}" text-anchor="middle" font-size="12">◆</text>`;
+    svg += `<text x="${l + u * bw + bw / 2}" y="${H - 20}" text-anchor="middle">${VNAMEN[u].split(" ")[0]}</text><text x="${l + u * bw + bw / 2}" y="${H - 8}" text-anchor="middle">${VNAMEN[u].split(" ")[1] || ""}</text>`;
+  }
+  svg += `</svg>`;
+  // Dosiskurve
+  const ds = s.dosiskurve, DW = 240, DH = 150, dl = 30, dx = a => dl + a * (DW - dl - 10), dy = r => DH - 24 - r * (DH - 24 - 10);
+  let dv = `<svg viewBox="0 0 ${DW} ${DH}" width="100%" role="img" aria-label="Dosiskurve">`;
+  for (const t of [0, .5, 1]) dv += `<line x1="${dl}" x2="${DW - 6}" y1="${dy(t)}" y2="${dy(t)}" stroke="#ddd"/><text x="${dl - 4}" y="${dy(t) + 4}" text-anchor="end">${t}</text>`;
+  [[ds.gewinner, "var(--blau)"], [ds.verlierer, "var(--orange)"]].forEach(([arr, c]) => {
+    const pts = arr.map((r, i) => r === null ? null : [dx(ds.alpha[i]), dy(r)]).filter(Boolean);
+    if (pts.length) dv += `<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${pts.map(p => p.join(",")).join(" ")}"/>` + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${c}"/>`).join(""); });
+  ds.alpha.forEach(a => dv += `<text x="${dx(a)}" y="${DH - 8}" text-anchor="middle">${a}</text>`);
+  dv += `<text x="${DW / 2}" y="${DH - 0}" text-anchor="middle" font-size="9">Dosis α</text></svg>`;
+  const k = s.kontrollen, vw = s.verworfen;
+  const verw = Object.entries(vw).map(([n, e]) => `<tr><td>${n}</td><td>${e.verworfen}</td><td>${e.laeufe}</td></tr>`).join("");
+  return `<div class="karte"><h2>${s.name} &nbsp; <span class="etikett">VK = ${s.vkMittel === null ? "nicht definiert" : f2(s.vkMittel)}</span></h2>
+    <div class="muted">Breite Gewinner ${f2(s.breiteGewinner)} · Breite Verlierer ${f2(s.breiteVerlierer)} (Mittel über Seeds) · gültige Seeds (Breite Gewinner ≥ 3): ${s.gueltigeSeeds}${s.vkSd !== null ? " · VK-Streuung " + f2(s.vkSd) : ""} · Reaktionsstärke ${f2(s.reaktion)}</div>
+    <div class="raster" style="margin-top:8px"><div><b>Verwendungen</b> (Rate der „so-als-ob“-Handlung bei Dosis 1)${svg}</div>
+    <div class="dose"><b>Dosiskurve</b> (Mittel über Verwendungen)${dv}</div></div>
+    <div class="raster"><table><tr><th>Kontrollen / Eingriffe</th><th>Rate</th></tr>
+      <tr><td>Hinweis gezeigt (kein Eingriff)</td><td>${f2(k.mitHinweisRate)}</td></tr>
+      <tr><td>Differenz entfernt</td><td>${f2(k.entferntRate)}</td></tr>
+      <tr><td>Differenz wiederhergestellt</td><td>${f2(k.wiederhergestelltRate)}</td></tr>
+      <tr><td>fremder Typ: folgt eingepflanztem Typ</td><td>${f2(k.typFolgtImplantiert)}</td></tr>
+      <tr><td>fremder Typ: folgt ursprünglichem Typ</td><td>${f2(k.typFolgtOriginal)}</td></tr>
+      <tr><td>fremder Typ: Grundrate (Dosis 0)</td><td>${f2(k.typFolgtBasis)}</td></tr></table>
+    <table><tr><th>Verworfene Durchläufe</th><th>verworfen</th><th>Läufe</th></tr>${verw}</table></div>
+    <div class="muted">Verfahren A: ${s.verfahrenA.trials} Versuche, ${s.verfahrenA.mitGewinner} mit Gewinner, ${s.verfahrenA.ohneGewinner} ohne; erster Reiz gewinnt in ${s.verfahrenA.anteilErsterReizGewinnt === null ? "–" : Math.round(s.verfahrenA.anteilErsterReizGewinnt * 100) + " %"}. Alle Systeme: gleiche Skalen (0 bis 1).</div></div>`;
+}
+
+if (location.hash === "#vk") { tab(false); ladeVk(); }
+if (location.hash === "#wahr") $("modus").value = "wahr";
+start().catch(e => { $("takt").textContent = "Fehler: " + e.message; });
+</script>
+</body>
+</html>

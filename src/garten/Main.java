@@ -1,0 +1,53 @@
+package garten;
+
+import labor.LaborMain;
+import lauf.Simulation;
+import web.Server;
+import welt.Config;
+
+import java.nio.file.Path;
+
+public final class Main {
+    private static String arg(String[] a, String name, String def) {
+        for (int i = 0; i < a.length - 1; i++) if (a[i].equals(name)) return a[i + 1];
+        return def;
+    }
+
+    private static boolean flag(String[] a, String name) {
+        for (String s : a) if (s.equals(name)) return true;
+        return false;
+    }
+
+    public static void main(String[] a) throws Exception {
+        if (a.length == 0) { hilfe(); System.exit(1); }
+        Path basis = Path.of(".");
+        switch (a[0]) {
+            case "sim" -> {
+                Config c = new Config();
+                c.kopplung = arg(a, "--kopplung", "lokal");
+                if (!c.kopplung.matches("lokal|verteilt|situativ")) throw new IllegalArgumentException("kopplung: lokal|verteilt|situativ");
+                String agent = arg(a, "--agent", "regel");
+                long seed = Long.parseLong(arg(a, "--seed", "1"));
+                int takte = Integer.parseInt(arg(a, "--takte", "500"));
+                String id = Simulation.fuehreAus(c, seed, agent, takte, basis.resolve("runs"), arg(a, "--id", null));
+                System.out.println("Lauf geschrieben: runs/" + id);
+            }
+            case "web" -> {
+                boolean lan = flag(a, "--lan");
+                int port = Integer.parseInt(arg(a, "--port", "8765"));
+                Server.starte(basis, lan, port);
+                System.out.println("Weltansicht: http://" + (lan ? "0.0.0.0" : "127.0.0.1") + ":" + port + "/  (nur lesend; Strg+C beendet)");
+            }
+            case "labor" -> System.exit(LaborMain.main(basis, Integer.parseInt(arg(a, "--seeds", "5"))));
+            default -> { hilfe(); System.exit(1); }
+        }
+    }
+
+    private static void hilfe() {
+        System.out.println("""
+                Benutzung:
+                  run.sh sim --agent zufall|regel --seed N --takte N --kopplung lokal|verteilt|situativ [--id NAME]
+                  run.sh web [--lan] [--port N]
+                  run.sh labor --seeds N""");
+    }
+}

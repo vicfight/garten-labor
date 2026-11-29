@@ -1,0 +1,61 @@
+package labor;
+
+import util.Rng;
+import welt.Welt;
+
+import java.util.*;
+import java.util.function.BiConsumer;
+
+/** Tests mit Zugriff auf paketinterne Teile des Messlabors. */
+public final class LaborTests {
+    private LaborTests() {}
+
+    public static void run(BiConsumer<Boolean, String> check) {
+        Messung.Konfig k = new Messung.Konfig();
+        // Zwillingslaeufe: identisch bis zum Hinweistakt, danach verschieden (alle Systeme)
+        for (String sys : Refs.NAMEN) {
+            Messung m = new Messung(k, sys, 3);
+            Messung.Snap s = m.snap(1003, 2000003);
+            Welt w1 = m.weltAus(s), w2 = m.weltAus(s);
+            Ref a1 = m.agentAus(s, 42), a2 = m.agentAus(s, 42);
+            boolean gleich = true;
+            for (int t = 0; t < 5; t++) {
+                int x = Messung.tick(w1, a1), y = Messung.tick(w2, a2);
+                gleich &= x == y && Arrays.equals(w1.speichern(), w2.speichern()) && Arrays.equals(a1.getState(), a2.getState());
+            }
+            check.accept(gleich, "Zwillingslauf identisch bis zum Hinweistakt: " + sys);
+            Probe.cues(w1, new int[]{0, 1}, 0.9);
+            Messung.tick(w1, a1); Messung.tick(w2, a2);
+            check.accept(!Arrays.equals(a1.getState(), a2.getState()), "Zwillingslauf unterscheidet sich nach dem Hinweis: " + sys);
+        }
+        // Kontrollinjektion: gleiche Norm, andere Richtung
+        Rng r = new Rng(5);
+        float[] d = new float[9];
+        for (int i = 0; i < d.length; i++) d[i] = (float) (r.gauss() * 3);
+        float[] z = Messung.zufallsRichtung(d, r);
+        double n1 = 0, n2 = 0, dot = 0;
+        for (int i = 0; i < d.length; i++) { n1 += d[i] * d[i]; n2 += z[i] * z[i]; dot += d[i] * z[i]; }
+        check.accept(Math.abs(Math.sqrt(n1) - Math.sqrt(n2)) < 1e-4, "Kontrollinjektion hat gleiche Norm");
+        check.accept(Math.abs(dot / Math.sqrt(n1 * n2)) < 0.95, "Kontrollinjektion hat andere Richtung");
+        // Natuerlichkeitspruefung verwirft (Rueckgabe -1), normale Injektion nicht
+        Messung m = new Messung(k, "RefFenster", 1);
+        Object[] tr = m.trainiere();
+        Messung.Natur nat = (Messung.Natur) tr[1];
+        Messung.Snap s = m.snap(1001, 2000001);
+        float[] mit = m.zNach(s, 7, new int[]{0}, 0.9), ohne = m.zNach(s, 7, new int[0], 0.9), delta = new float[mit.length];
+        for (int i = 0; i < delta.length; i++) delta[i] = mit[i] - ohne[i];
+        int ok = m.laufe(s, 0, 11, new int[0], List.of(new Messung.Op(1, delta, 1)), nat);
+        int weg = m.laufe(s, 0, 12, new int[0], List.of(new Messung.Op(1, delta, 50)), nat);
+        check.accept(ok >= 0, "natuerliche Injektion wird nicht verworfen");
+        check.accept(weg == -1, "unnatuerliche Injektion wird verworfen (-1)");
+        // Verfahren A: gleiche Lage, gleicher Reiz, anderer Rausch-Seed -> verschiedenes Schicksal
+        Messung.Ausleser aus = (Messung.Ausleser) tr[0];
+        Set<Integer> klassen = new HashSet<>();
+        for (int i = 0; i < 40; i++) klassen.add(aus.klasse(m.zNach(s, 100 + i, new int[]{0, 1}, 0.9)));
+        check.accept(klassen.contains(1) && klassen.contains(2), "RefFenster: gleicher Reiz, beide Inhalte setzen sich je nach Rauschen durch");
+        // Ausleser kennt einzelne starke Reize
+        int richtig = 0;
+        for (int c = 0; c < 4; c++) if (aus.klasse(m.zNach(s, 900 + c, new int[]{c}, 1.0)) == c + 1) richtig++;
+        check.accept(richtig == 4, "Ausleser erkennt einzelne starke Reize (RefFenster)");
+    }
+}
