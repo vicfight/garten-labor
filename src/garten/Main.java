@@ -39,6 +39,7 @@ public final class Main {
                 System.out.println("Weltansicht: http://" + (lan ? "0.0.0.0" : "127.0.0.1") + ":" + port + "/  (nur lesend; Strg+C beendet)");
             }
             case "labor" -> System.exit(LaborMain.main(basis, Integer.parseInt(arg(a, "--seeds", "5"))));
+            case "kalibrierung" -> System.exit(labor.Kalibrierung.main(basis, Integer.parseInt(arg(a, "--seeds", "100"))));
             default -> { hilfe(); System.exit(1); }
         }
     }
@@ -48,6 +49,7 @@ public final class Main {
                 Benutzung:
                   run.sh sim --agent zufall|regel --seed N --takte N --kopplung lokal|verteilt|situativ [--id NAME]
                   run.sh web [--lan] [--port N]
-                  run.sh labor --seeds N""");
+                  run.sh labor --seeds N
+                  run.sh kalibrierung [--seeds N]""");
     }
 }

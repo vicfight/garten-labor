@@ -28,6 +28,11 @@ public final class LaborTests {
             Messung.tick(w1, a1); Messung.tick(w2, a2);
             check.accept(!Arrays.equals(a1.getState(), a2.getState()), "Zwillingslauf unterscheidet sich nach dem Hinweis: " + sys);
         }
+        // Kalibrierung (Seeds 9000..9019): RefZufall reagiert mindestens so stark wie RefFenster; Nenner-Untergrenze verhindert Explosion
+        double rf = 0, rz = 0;
+        for (int sd = 9000; sd < 9020; sd++) { rf += Kalibrierung.reaktion("RefFenster", sd, 0.1) / 20; rz += Kalibrierung.reaktion("RefZufall", sd, 0.1) / 20; }
+        check.accept(rz >= rf, "Kalibrierung: Reaktionsstaerke RefZufall >= RefFenster (" + String.format("%.2f", rz) + " vs " + String.format("%.2f", rf) + ")");
+        check.accept(Double.isFinite(Kalibrierung.reaktion("RefZufall", 9001, 0.1)) && Kalibrierung.reaktion("RefZufall", 9001, 1e9) < 1e-3, "Kalibrierung: Nenner-Untergrenze wirkt");
         // Kontrollinjektion: gleiche Norm, andere Richtung
         Rng r = new Rng(5);
         float[] d = new float[9];

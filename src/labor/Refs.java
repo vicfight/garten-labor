@@ -81,34 +81,48 @@ public final class Refs {
         }
     }
 
-    /** Festes Zufallsnetz mit Rueckkopplung; Handlung aus zufaelliger Auslesung des Netzzustands. */
+    /**
+     * Festes Zufallsnetz mit Rueckkopplung; Handlung aus zufaelliger Auslesung des Netzzustands.
+     * Aenderungen fuer Version 1.1 (nur anhand des Kalibriertests, Seeds 9000-9099; danach eingefroren):
+     * (A) Auslesen VOR dem Zustandsupdate (der Reiz wirkt erst ueber den neuen Zustand), (B) Rauschen nur im Zustand, nicht im Eingang.
+     * Nach (A)+(B) allein lag die Reaktionsstaerke bei 3.79 (RefFenster 19.15; Original 0.95): nicht ausreichend. Danach (C) Eingangsverstaerkung UG=4
+     * statt 1 und Selbstrueckkopplung DG=3 auf der Diagonale von W (Glieder halten ihren Zustand, Rauschen wirkt kaum). Gewaehlt ohne Blick auf Breite/VK
+     * aus einem Raster UG in {1,2,4,8} x WG in {0.5,0.9,1.3}, spaeter UG in {2,4} x DG in {1,2,3,5} x WG in {0.5,0.9}; einzige Auswahl: UG=4, DG=3, WG=0.9.
+     */
     static final class Zufall extends RefBasis {
         static final int N = 24;
         static final double BIAS = 1.2, TEMP = 0.5;
+        /** Version 1.1 (Kalibrierung): Eingangsverstaerkung 1 -> 4 und Selbstrueckkopplung der Glieder 0 -> 3 (Haltegliedern); Rueckkopplungsgewicht 0.9 unveraendert. */
+        static final double UG = 4, WG = 0.9, DG = 3;
         final double[][] W = new double[N][N], U = new double[N][4];
         final double[][][] R = new double[5][10][N];
         Zufall(long verdrahtung) {
             super("RefZufall", N);
             Rng v = new Rng(verdrahtung * 7919 + 13);
-            for (double[] r : W) for (int j = 0; j < N; j++) r[j] = v.gauss() * 0.9 / Math.sqrt(N);
-            for (double[] r : U) for (int j = 0; j < 4; j++) r[j] = v.gauss();
+            for (double[] r : W) for (int j = 0; j < N; j++) r[j] = v.gauss() * WG / Math.sqrt(N);
+            for (int i = 0; i < N; i++) W[i][i] += DG;
+            for (double[] r : U) for (int j = 0; j < 4; j++) r[j] = v.gauss() * UG;
             for (double[][] m : R) for (double[] r : m) for (int j = 0; j < N; j++) r[j] = v.gauss() * 0.6;
         }
         public int act(float[] o) {
             double[] a = new double[4], eps = new double[N];
-            for (int i = 0; i < 4; i++) a[i] = cue(o, i) + SIGMA * rng.gauss();
+            for (int i = 0; i < 4; i++) a[i] = cue(o, i);
             for (int i = 0; i < N; i++) eps[i] = rng.gauss();
+            int u = situation(o);
+            double r = rng.nextDouble(), e = rng.nextDouble();
+            int ea = rng.nextInt(10);
+            int handlung = lies(u, r, e, ea);                       // (A) Auslesen aus dem Zustand VOR dem Update
             float[] zn = new float[N];
             for (int i = 0; i < N; i++) {
-                double s = 0.05 * eps[i];
+                double s = 0.05 * eps[i];                           // (B) Rauschen nur im Zustand
                 for (int j = 0; j < N; j++) s += W[i][j] * z[j];
                 for (int j = 0; j < 4; j++) s += U[i][j] * a[j];
                 zn[i] = (float) Math.tanh(s);
             }
             System.arraycopy(zn, 0, z, 0, N);
-            int u = situation(o);
-            double r = rng.nextDouble(), e = rng.nextDouble();
-            int ea = rng.nextInt(10);
+            return handlung;
+        }
+        private int lies(int u, double r, double e, int ea) {
             if (e < EPS) return ea;
             if (u < 0) return 7;
             double[] p = new double[10];
