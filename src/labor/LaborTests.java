@@ -28,6 +28,41 @@ public final class LaborTests {
             Messung.tick(w1, a1); Messung.tick(w2, a2);
             check.accept(!Arrays.equals(a1.getState(), a2.getState()), "Zwillingslauf unterscheidet sich nach dem Hinweis: " + sys);
         }
+        // Auswertungsregeln (Schritt 3): Bootstrap, Monotonie, Soll-Ist, "sinkt aber bleibt"
+        {
+            double[] x = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0}, bs = Auswertung.bootstrap(x);
+            check.accept(Math.abs(bs[0] - 0.55) < 1e-9 && bs[1] < 0.55 && bs[2] > 0.55 && bs[1] > 0.3 && bs[2] < 0.8 && Arrays.equals(bs, Auswertung.bootstrap(x)), "Bootstrap-Intervall plausibel und reproduzierbar");
+            check.accept(Auswertung.monotonFallend(new double[][]{{1, .9, 1}, {.7, .6, .8}, {.4, .3, .5}}), "Monotonie erfuellt bei strikt fallenden Mitteln/Intervallen");
+            check.accept(!Auswertung.monotonFallend(new double[][]{{1, .9, 1}, {.7, .6, .8}, {.7, .5, .75}}), "Monotonie verletzt bei gleichem Mittel");
+            check.accept(!Auswertung.monotonFallend(new double[][]{{.8, .2, 1.0}, {.7, .4, .9}}), "Monotonie verletzt, wenn ein Intervall das andere enthaelt");
+            check.accept(!Auswertung.monotonFallend(new double[][]{{1, .9, 1}, {Double.NaN, Double.NaN, Double.NaN}}), "Monotonie nicht erfuellt bei nicht definierter Stufe");
+            check.accept(Auswertung.sollGetroffen(new double[]{5, 4.4, 3.5, 2.0}, new double[]{5, 4, 3, 2}, 0.5) && !Auswertung.sollGetroffen(new double[]{5, 4.6, 3, 2}, new double[]{5, 4, 3, 2}, 0.5), "Soll-Ist-Regel (+-0.5)");
+            check.accept(Auswertung.sinktAberBleibt(new double[]{2, 1, 3}, new double[]{5, 4.5, 5}) && !Auswertung.sinktAberBleibt(new double[]{2, 0, 3}, new double[]{5, 4.5, 5}) && !Auswertung.sinktAberBleibt(new double[]{4.8, 4.6, 5}, new double[]{5, 4.5, 5}), "Regel 'sinkt, aber nicht null'");
+        }
+        // Abgestufte Referenzen: Parameter wirken wie beschrieben (Konstruktor, ohne Messlogik)
+        {
+            Messung mm = new Messung(k, "Teilverteilung-2", 9001);
+            Messung.Snap sa = mm.snap(1000, 2000000);
+            int[] hit = new int[5];
+            for (int u = 0; u < 5; u++) for (int i = 0; i < 40; i++) {
+                Welt w = mm.weltAus(sa); Ref ag = mm.agentAus(sa, 500 + i);
+                if (u == 4) { Probe.szene(w, 4); Messung.tick(w, ag); Messung.tick(w, ag); } else if (u != 1) Probe.szene(w, u);
+                Probe.cues(w, new int[]{2}, 1.0);
+                Messung.tick(w, ag);
+                if (u == 1) { for (int t = 0; t < 5; t++) Messung.tick(w, ag); Probe.szene(w, 1); }
+                if (ag.act(w.beobachte()) == RefBasis.T[u][2]) hit[u]++;
+            }
+            check.accept(hit[0] > 30 && hit[1] > 30 && hit[2] < 8 && hit[3] < 8 && hit[4] < 8, "Teilverteilung-2: Inhalt erreicht nur Verwendungen 0 und 1 " + Arrays.toString(hit));
+            Messung mv = new Messung(k, "Verzoegerung-3", 9001);
+            Messung.Snap sv = mv.snap(1000, 2000000);
+            int h0 = 0;
+            for (int i = 0; i < 40; i++) {
+                Welt w = mv.weltAus(sv); Ref ag = mv.agentAus(sv, 500 + i);
+                Probe.szene(w, 0); Probe.cues(w, new int[]{2}, 1.0); Messung.tick(w, ag);
+                if (ag.act(w.beobachte()) == RefBasis.T[0][2]) h0++;
+            }
+            check.accept(h0 < 8, "Verzoegerung-3: direkt nach der Aufnahme noch keine Weiterleitung (" + h0 + "/40)");
+        }
         // Kalibrierung (Seeds 9000..9019): RefZufall reagiert mindestens so stark wie RefFenster; Nenner-Untergrenze verhindert Explosion
         double rf = 0, rz = 0;
         for (int sd = 9000; sd < 9020; sd++) { rf += Kalibrierung.reaktion("RefFenster", sd, 0.1) / 20; rz += Kalibrierung.reaktion("RefZufall", sd, 0.1) / 20; }

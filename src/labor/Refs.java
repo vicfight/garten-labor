@@ -13,10 +13,74 @@ public final class Refs {
             case "RefSpezialisten" -> new Spezialisten();
             case "RefSpeicher" -> new Speicher();
             case "RefZufall" -> new Zufall(verdrahtungsSeed);
-            default -> throw new IllegalArgumentException(name);
+            default -> abgestuft(name);
         };
         r.setzeRauschSeed(rauschSeed);
         return r;
+    }
+
+    /** Abgestufte Referenzen (Version 1.1): Varianten von RefFenster; Parameter nur im Konstruktor. */
+    public static final String[] DURCHRUTSCHEN = {"Durchrutschen-0", "Durchrutschen-0.25", "Durchrutschen-0.5"};
+    public static final String[] TEILVERTEILUNG = {"Teilverteilung-5", "Teilverteilung-4", "Teilverteilung-3", "Teilverteilung-2"};
+    public static final String[] VERZOEGERUNG = {"Verzoegerung-3"};
+    public static final String[] STOERUNG = {"Stoerung-0.9"};
+
+    static Ref abgestuft(String name) {
+        int i = name.indexOf('-');
+        if (i < 0) throw new IllegalArgumentException(name);
+        String typ = name.substring(0, i);
+        double x = Double.parseDouble(name.substring(i + 1));
+        return switch (typ) {
+            case "Durchrutschen" -> new FensterVariante(name, x, 5, 0, 0);
+            case "Teilverteilung" -> new FensterVariante(name, 0, (int) x, 0, 0);
+            case "Verzoegerung" -> new FensterVariante(name, 0, 5, (int) x, 0);
+            case "Stoerung" -> new FensterVariante(name, 0, 5, 0, x);
+            default -> throw new IllegalArgumentException(name);
+        };
+    }
+
+    /**
+     * Parametrisierte RefFenster-Variante (kennt die Messlogik nicht). z = [a0..a3 | c0..c3 | timer | m0..m3].
+     * durchrutsch: Wahrscheinlichkeit je Takt, mit der der Inhalt eines unterlegenen (nicht aufgenommenen, erkannten) Reizes
+     * die gerade abgefragte Verwendung erreicht (Speicher m, Abklingen 0.95 je Takt).
+     * nVerw: Fensterinhalt erreicht nur die Verwendungen 0..nVerw-1. verz: Fensterinhalt wird erst verz Takte nach der Aufnahme weitergeleitet.
+     * ausfall: Wahrscheinlichkeit je Takt und Verwendung, mit der die Weiterleitung des Fensterinhalts ausfaellt.
+     */
+    static final class FensterVariante extends RefBasis {
+        final double durchrutsch, ausfall;
+        final int nVerw, verz;
+        FensterVariante(String name, double durchrutsch, int nVerw, int verz, double ausfall) {
+            super(name, 13);
+            this.durchrutsch = durchrutsch; this.nVerw = nVerw; this.verz = verz; this.ausfall = ausfall;
+        }
+        public int act(float[] o) {
+            double[] a = new double[4];
+            for (int i = 0; i < 4; i++) a[i] = cue(o, i) + SIGMA * rng.gauss();
+            double cDurch = rng.nextDouble(), cAus = rng.nextDouble();     // feste Anzahl Zufallszahlen je Takt
+            double[] schwach = new double[4];
+            for (int k = 0; k < 4; k++) schwach[k] = 0.15 * klemme(z[k]);
+            float timer = z[8];
+            if (timer > 0) {
+                timer -= 1;
+                if (timer <= 0) { timer = 0; for (int k = 0; k < 4; k++) z[4 + k] = 0; }
+            } else {
+                int b = 0;
+                for (int i = 1; i < 4; i++) if (a[i] > a[b]) b = i;
+                if (a[b] > THETA) { for (int k = 0; k < 4; k++) z[4 + k] = k == b ? 1 : 0; timer = Fenster.W; }
+            }
+            for (int k = 0; k < 4; k++) {
+                z[9 + k] *= 0.95f;
+                if (a[k] > THETA && z[4 + k] == 0) z[9 + k] = 1;           // erkannt, aber nicht aufgenommen
+            }
+            for (int k = 0; k < 4; k++) z[k] = (float) a[k];
+            z[8] = timer;
+            int u = situation(o);
+            double[] w = new double[4];
+            boolean sichtbar = u >= 0 && u < nVerw && timer > 0 && (Fenster.W - timer) >= verz && !(cAus < ausfall);
+            for (int k = 0; k < 4; k++) w[k] = (sichtbar ? z[4 + k] : 0) + (u == 0 ? schwach[k] : 0);
+            if (u >= 0 && cDurch < durchrutsch) for (int k = 0; k < 4; k++) w[k] = Math.max(w[k], z[9 + k]);
+            return entscheide(u, w);
+        }
     }
 
     /** Konkurrenz: genau ein Gewinner besetzt ein Fenster (10 Takte); Inhalt geht an alle fuenf Regler. z = [a0..a3 | c0..c3 | timer]. */
