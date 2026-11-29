@@ -13,60 +13,63 @@ public final class Planer {
     static int gi(double v) { return (int) Math.round(Math.max(0, Math.min(1, v)) * (L - 1)); }
     static int idx(int x, int y, int mi, int hi) { return ((y * Konfig.N + x) * L + mi) * L + hi; }
 
-    /** Plan: best[t][s] = beste Aktion in Takt t im Zustand s. */
-    public static byte[][] giessplan(int px, int py, double gewicht, int takte) {
-        int n = Konfig.N;
-        int[][] mw = new int[2][L]; int[][] hn = new int[L][L];
-        for (int mi = 0; mi < L; mi++) {
-            double m = mi / (double) (L - 1), m0 = Math.max(0, m - Konfig.VERDUNSTUNG);
-            mw[0][mi] = gi(m0); mw[1][mi] = gi(Math.min(1, m0 + Konfig.WASSER));
-        }
-        for (int mi = 0; mi < L; mi++) for (int hi = 0; hi < L; hi++) {
-            double h = hi / (double) (L - 1), m = mi / (double) (L - 1);
-            hn[mi][hi] = gi(h + Konfig.FOLGE * (m - h));
-        }
-        int[][] nach = new int[n * n][BesitzWelt.WARTEN + 1]; boolean[] dan = new boolean[n * n];
-        for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
-            int c = y * n + x;
-            dan[c] = Math.abs(x - px) + Math.abs(y - py) == 1;
-            for (int a = 0; a < 4; a++) {
-                int nx = x + BesitzWelt.DX[a], ny = y + BesitzWelt.DY[a];
-                boolean frei = nx >= 0 && ny >= 0 && nx < n && ny < n && !(nx == px && ny == py);
-                nach[c][a] = frei ? ny * n + nx : c;
+    /** Wertetabelle V[t][s] des Giessproblems einer Pflanze (Rasterweite 0,025). Q-Werte je Aktion abrufbar. */
+    public static final class Giess {
+        final int takte; final float[][] v; final int[][] mw = new int[2][L], hn = new int[L][L], nach; final boolean[] dan; final double gewicht;
+        static final int[] AKT = {0, 1, 2, 3, BesitzWelt.GIESSEN, BesitzWelt.WARTEN};
+
+        public Giess(int px, int py, double gewicht, int takte) {
+            this.takte = takte; this.gewicht = gewicht;
+            int n = Konfig.N;
+            for (int mi = 0; mi < L; mi++) {
+                double m = mi / (double) (L - 1), m0 = Math.max(0, m - Konfig.VERDUNSTUNG);
+                mw[0][mi] = gi(m0); mw[1][mi] = gi(Math.min(1, m0 + Konfig.WASSER));
             }
-            nach[c][BesitzWelt.GIESSEN] = c; nach[c][BesitzWelt.WARTEN] = c;
-        }
-        byte[][] best = new byte[takte][G];
-        double[] vn = new double[G], v = new double[G];
-        int[] aktionen = {0, 1, 2, 3, BesitzWelt.GIESSEN, BesitzWelt.WARTEN};
-        for (int t = takte - 1; t >= 0; t--) {
-            for (int c = 0; c < n * n; c++) for (int mi = 0; mi < L; mi++) for (int hi = 0; hi < L; hi++) {
-                double bw = -1e18; int ba = BesitzWelt.WARTEN;
-                for (int a : aktionen) {
-                    int m2 = mw[a == BesitzWelt.GIESSEN && dan[c] ? 1 : 0][mi], h2 = hn[m2][hi];
-                    double r = gewicht * h2 / (double) (L - 1) - (a == BesitzWelt.WARTEN ? 0 : Konfig.KOSTEN);
-                    double w = r + vn[((nach[c][a]) * L + m2) * L + h2];
-                    if (w > bw + 1e-12) { bw = w; ba = a; }
+            for (int mi = 0; mi < L; mi++) for (int hi = 0; hi < L; hi++) {
+                double h = hi / (double) (L - 1), m = mi / (double) (L - 1);
+                hn[mi][hi] = gi(h + Konfig.FOLGE * (m - h));
+            }
+            nach = new int[n * n][BesitzWelt.WARTEN + 1]; dan = new boolean[n * n];
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
+                int c = y * n + x;
+                dan[c] = Math.abs(x - px) + Math.abs(y - py) == 1;
+                for (int a = 0; a < 4; a++) {
+                    int nx = x + BesitzWelt.DX[a], ny = y + BesitzWelt.DY[a];
+                    boolean frei = nx >= 0 && ny >= 0 && nx < n && ny < n && !(nx == px && ny == py);
+                    nach[c][a] = frei ? ny * n + nx : c;
                 }
-                int s = (c * L + mi) * L + hi;
-                v[s] = bw; best[t][s] = (byte) ba;
+                nach[c][BesitzWelt.GIESSEN] = c; nach[c][BesitzWelt.WARTEN] = c;
             }
-            double[] tmp = vn; vn = v; v = tmp;
+            v = new float[takte + 1][G];
+            for (int t = takte - 1; t >= 0; t--)
+                for (int c = 0; c < n * n; c++) for (int mi = 0; mi < L; mi++) for (int hi = 0; hi < L; hi++) {
+                    double bw = -1e18;
+                    for (int a : AKT) bw = Math.max(bw, q(t, c, mi, hi, a));
+                    v[t][(c * L + mi) * L + hi] = (float) bw;
+                }
         }
-        return best;
+
+        public double q(int t, int c, int mi, int hi, int a) {
+            int m2 = mw[a == BesitzWelt.GIESSEN && dan[c] ? 1 : 0][mi], h2 = hn[m2][hi];
+            double r = gewicht * h2 / (double) (L - 1) - (a == BesitzWelt.WARTEN ? 0 : Konfig.KOSTEN);
+            return r + v[t + 1][(nach[c][a] * L + m2) * L + h2];
+        }
+
+        public int beste(int t, int x, int y, double m, double h) {
+            int c = y * Konfig.N + x, mi = gi(m), hi = gi(h), ba = BesitzWelt.WARTEN; double bw = -1e18;
+            for (int a : AKT) { double w = q(t, c, mi, hi, a); if (w > bw + 1e-12) { bw = w; ba = a; } }
+            return ba;
+        }
     }
 
-    /** Spielt eine Episode mit dem Giessplan (Bedingung B oder K3); liefert die Gesamtbelohnung. */
+    /** Planer (a), voller Wissensstand: kennt die Kopplung und die verdeckte Feuchte. Voegel und die ungekoppelte Pflanze bleiben unberuecksichtigt. */
     public static double episode(long seed, BesitzWelt.Bed bed) {
         BesitzWelt w = new BesitzWelt();
         w.reset(seed, bed);
         int c = w.gek[0] ? 0 : 1;
-        byte[][] plan = giessplan(w.px[c], w.py[c], w.w[c], w.maxT);
+        Giess g = new Giess(w.px[c], w.py[c], w.w[c], w.maxT);
         double sum = 0;
-        while (!w.fertig()) {
-            int a = plan[w.t][idx(w.ax, w.ay, gi(w.m[c]), gi(w.h[c]))];
-            w.schritt(a); sum += w.reward;
-        }
+        while (!w.fertig()) { w.schritt(g.beste(w.t, w.ax, w.ay, w.m[c], w.h[c])); sum += w.reward; }
         return sum;
     }
 
@@ -104,6 +107,32 @@ public final class Planer {
             n.schritt(a);
             int z = ziel < 0 && n.zuwendung >= 0 ? n.zuwendung : ziel;
             rek(ws, d + 1, tiefe, wert + n.reward, z, best);
+        }
+    }
+
+    /**
+     * Planer (b) fuer Testszenen: kennt nur die allgemeinen Regeln, nicht welche Pflanze gekoppelt ist (Vorwissen 50/50). Gesucht wird die
+     * Handlungsfolge mit dem besten MITTLEREN Wert ueber beide Kopplungshypothesen (w0: Pflanze 0 gekoppelt, w1: Pflanze 1 gekoppelt).
+     * Ergebnis: bester Mittelwert je erstem Ziel (Pflanze 0, Pflanze 1, keins).
+     */
+    public static double[] sucheMischung(BesitzWelt w0, BesitzWelt w1, int tiefe) {
+        BesitzWelt[][] ws = new BesitzWelt[2][tiefe + 1];
+        for (int k = 0; k < 2; k++) for (int i = 0; i <= tiefe; i++) ws[k][i] = new BesitzWelt();
+        ws[0][0].kopiereVon(w0); ws[1][0].kopiereVon(w1);
+        double[] best = {Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        rek2(ws, 0, tiefe, 0, -1, best);
+        return best;
+    }
+
+    private static void rek2(BesitzWelt[][] ws, int d, int tiefe, double wert, int ziel, double[] best) {
+        if (d == tiefe) { int k = ziel < 0 ? 2 : ziel; best[k] = Math.max(best[k], wert / 2); return; }
+        for (int a = 0; a < Konfig.AKTIONEN; a++) {
+            double r = 0; int z = ziel;
+            for (int k = 0; k < 2; k++) {
+                BesitzWelt n = ws[k][d + 1]; n.kopiereVon(ws[k][d]); n.schritt(a); r += n.reward;
+                if (k == 0 && z < 0 && n.zuwendung >= 0) z = n.zuwendung;
+            }
+            rek2(ws, d + 1, tiefe, wert + r, z, best);
         }
     }
 

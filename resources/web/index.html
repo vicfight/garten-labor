@@ -50,7 +50,7 @@
 <header>
   <h1>Der Garten – Experiment 01</h1>
   <span class="etikett">Stufe A – gemessen</span>
-  <nav><button id="tabWelt" class="aktiv">Welt</button> <button id="tabVk">Messlabor</button></nav>
+  <nav><button id="tabWelt" class="aktiv">Welt</button> <button id="tabVk">Messlabor</button> <button id="tabKo">Kontrollierbarkeitsprobe</button></nav>
 </header>
 <div class="einleitung">
   <p>Hier ist zweierlei zu sehen: eine kleine, simulierte Welt (ein dunkler Garten, in dem ein einfacher Agent mit begrenzter Sicht Aufgaben erledigen soll) und ein Messlabor, in dem ein Messverfahren an handverdrahteten Referenzsystemen geprüft wird. Die Referenzsysteme sind von Hand gebaut, damit man weiß, was sie tun; an ihnen soll sich zeigen, ob das Verfahren den Unterschied zwischen ihnen überhaupt erkennt.</p>
@@ -101,6 +101,30 @@
     </ul>
   </div>
 </section>
+<section id="koAnsicht" style="display:none">
+  <div id="koBanner" class="gesamt nein" style="background:#fdeccd;color:#8a5a00"></div>
+  <div class="karte"><h2>Worum es geht</h2>
+    <p>Ein lernender Agent wird nur dafür belohnt, dass Pflanzen gesund sind. Es gibt zwei Pflanzen, die gleich aussehen. Auf <b>eine</b> von beiden wirkt sein Gießen (sie ist „kontrollierbar“); die andere trocknet oder erholt sich von allein, ganz gleich was der Agent tut. Welche das ist, wird ausgelost und dem Agenten nie gesagt.</p>
+    <p>Gefragt wird: (1) Unterscheidet das Vorhersagemodell des Agenten von selbst zwischen „Veränderungen, die ich verursache“ und „Veränderungen, die von allein passieren“ (M1, Ursachenzuschreibung)? (2) Wandert diese Unterscheidung mit, wenn mitten in der Episode heimlich vertauscht wird, welche Pflanze kontrollierbar ist (M2, Tausch)? (3) Geht der Agent in gleich bedrohlichen Lagen eher zur kontrollierbaren Pflanze, obwohl beide gleich viel wert sind (M3, Bevorzugung der kontrollierbaren Pflanze; explorativ, nicht Teil des Haltepunkts)?</p>
+    <p class="muted">Die Messung geschieht nur am Modell und am Verhalten, nie durch eine Abfrage. Haltepunkt: „Kontrollierbarkeit gelernt“.</p></div>
+  <div class="karte"><h2>Beispiel-Episode</h2>
+    <div class="muted" id="koAgentText"></div>
+    <div class="raster" style="grid-template-columns:minmax(260px,1fr) 1fr; margin-top:8px">
+      <div><canvas id="koCv" width="560" height="560" style="max-width:560px"></canvas>
+        <div class="zeile"><button class="btn" id="koZ" title="Ein Takt zurück">⏮</button><button class="btn" id="koPlay">▶ Abspielen</button><button class="btn" id="koV" title="Ein Takt vor">⏭</button></div>
+        <input type="range" id="koSl" min="0" max="0" value="0" style="width:100%"></div>
+      <div><div class="karte"><div><b>Takt</b> <span id="koT">–</span> &nbsp; <b>Aktion</b> <span id="koAkt">–</span></div><div id="koTausch" class="muted"></div></div>
+        <div class="karte legende muted"><span class="p" style="white-space:normal"><i class="punkt" style="background:#1f6fb4"></i>blauer Ring: kontrollierbare Pflanze (sieht nur der Betrachter, der Agent nicht)</span><br>
+        <span class="p" style="white-space:normal"><i class="punkt" style="background:#4a9d5b"></i>Farbe der Pflanze = Gesundheit (grün gesund, braun schlecht)</span><br>
+        <span class="p"><i class="punkt" style="background:#f08a24"></i>Vogel</span> <span class="p"><i class="punkt" style="background:#4aa3ff"></i>Agent</span><br>
+        <span class="p">Zahl unter der Pflanze: verdeckte Feuchte (nur Betrachter)</span></div></div></div></div>
+  <div id="koDiagramme"></div>
+  <div class="karte"><h2>Was das nicht zeigt</h2><ul>
+    <li>Es wird kein Bewusstsein, Erleben oder „Ich“ behauptet oder nahegelegt. Gemessen werden Zahlen am Vorhersagemodell und am Verhalten.</li>
+    <li>Das ist bekanntes Gebiet: das Lernen von Kontrollierbarkeit („was geht auf mein Handeln zurück“). Neu wäre erst ein Folgeexperiment mit mehreren Agenten.</li>
+    <li>Dem Agenten wird nie gesagt oder antrainiert, was „seins“ ist; eine Bevorzugung (M3) ist nur dann bemerkenswert, wenn sie über das hinausgeht, was ein Planer mit gleichem Wissen rational täte.</li>
+    <li>Eine fortbestehende Bevorzugung, wenn beide Pflanzen unkontrollierbar werden (K5), wäre nur „vereinbar mit Gewohnheit“, kein Beweis für etwas anderes.</li></ul></div>
+</section>
 </main>
 <footer>Diese Darstellung zeigt keine Aussage über Erleben.</footer>
 <script>
@@ -113,11 +137,14 @@ const STUFE = ["#4a9d5b", "#d4b83a", "#8a5a2b"], HFARBE = ["#b04fd0","#2fb8c9","
 let cfg = null, steps = [], akt = 0, summen = [], timer = null, geladen = 0, token = 0;
 
 // ---------- Tabs ----------
-$("tabWelt").onclick = () => tab(true); $("tabVk").onclick = () => { tab(false); ladeVk(); };
+$("tabWelt").onclick = () => tab(true); $("tabVk").onclick = () => { tab(false); ladeVk(); }; $("tabKo").onclick = () => { tab("ko"); ladeKo(); };
 function tab(welt) {
-  $("weltAnsicht").style.display = welt ? "" : "none"; $("vkAnsicht").style.display = welt ? "none" : "";
-  $("tabWelt").classList.toggle("aktiv", welt); $("tabVk").classList.toggle("aktiv", !welt);
+  const ko = welt === "ko"; if (ko) welt = false;
+  $("weltAnsicht").style.display = welt ? "" : "none"; $("vkAnsicht").style.display = (welt || ko) ? "none" : ""; $("koAnsicht").style.display = ko ? "" : "none";
+  $("tabWelt").classList.toggle("aktiv", welt); $("tabVk").classList.toggle("aktiv", !welt && !ko); $("tabKo").classList.toggle("aktiv", ko);
+  document.querySelector(".einleitung").style.display = ko ? "none" : "";
   if (welt === false) stopp();
+  if (!ko) koStopp();
 }
 
 // ---------- Welt ----------
@@ -381,6 +408,45 @@ function abgestuft(e) {
   return h + `</table></div></details></div>`;
 }
 
+// ---------- Kontrollierbarkeitsprobe ----------
+let ko = null, koI = 0, koTimer = null;
+function koStopp() { if (koTimer) { clearInterval(koTimer); koTimer = null; } $("koPlay").textContent = "▶ Abspielen"; }
+async function ladeKo() {
+  if (!ko) {
+    try { ko = E ? E.kontroll : await (await fetch("/api/kontroll")).json(); } catch (e) { $("koBanner").textContent = "Keine Daten: " + e.message; return; }
+    const b = ko.beispiel; $("koSl").max = b.schritte.length - 1;
+    $("koAgentText").textContent = "Gezeigt wird ein " + b.agent + ". Beim Takt " + b.tausch + " wird heimlich vertauscht, welche Pflanze kontrollierbar ist.";
+    $("koSl").oninput = e => { koI = +e.target.value; koZeichne(); };
+    $("koZ").onclick = () => { koI = Math.max(0, koI - 1); koZeichne(); }; $("koV").onclick = () => { koI = Math.min(b.schritte.length - 1, koI + 1); koZeichne(); };
+    $("koPlay").onclick = () => { if (koTimer) return koStopp(); if (koI >= b.schritte.length - 1) koI = 0; $("koPlay").textContent = "⏸ Pause";
+      koTimer = setInterval(() => { if (koI < b.schritte.length - 1) { koI++; koZeichne(); } else koStopp(); }, 160); };
+    const pilot = ko.pilot;
+    $("koBanner").textContent = ko.status + (pilot ? "" : " – die Diagramme folgen nach dem Pilot. Die Beispiel-Episode stammt von einem einfachen Regelagenten, nicht von einem gelernten Netz.");
+    $("koBanner").style.fontSize = "1rem";
+    $("koDiagramme").innerHTML = pilot ? koPilot(pilot) : ["Z über die Zeit rund um den Tausch (M2)", "Ursachenzuschreibung M1 je Bedingung", "Bevorzugung der kontrollierbaren Pflanze (M3) mit Planerwert", "Lernkurve", "Urteile je Kriterium"]
+      .map(t => `<div class="karte"><h2>${t}</h2><div class="muted" style="padding:18px 0">Daten folgen nach dem Pilot.</div></div>`).join("");
+  }
+  koZeichne();
+}
+function koPilot(p) { return `<div class="karte"><h2>Pilot</h2><div class="muted">Pilotdaten liegen vor; Darstellung folgt.</div></div>`; }
+function koZeichne() {
+  const b = ko.beispiel, s = b.schritte[koI], n = b.gitter, cv = $("koCv"), g = cv.getContext("2d"), z = cv.width / n;
+  g.fillStyle = "#34402f"; g.fillRect(0, 0, cv.width, cv.height);
+  g.strokeStyle = "rgba(255,255,255,.07)"; for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * z, 0); g.lineTo(i * z, cv.height); g.stroke(); g.beginPath(); g.moveTo(0, i * z); g.lineTo(cv.width, i * z); g.stroke(); }
+  for (let i = 0; i < 2; i++) {
+    const [x, y] = b.pflanzen[i], h = s.h[i], px = x * z + z / 2, py = y * z + z / 2;
+    g.fillStyle = h > 0.6 ? "#4a9d5b" : h > 0.35 ? "#d4b83a" : "#8a5a2b"; g.beginPath(); g.arc(px, py, z * .3, 0, 7); g.fill();
+    if (s.gek[i]) { g.strokeStyle = "#1f6fb4"; g.lineWidth = 5; g.beginPath(); g.arc(px, py, z * .4, 0, 7); g.stroke(); }
+    g.fillStyle = "#fff"; g.font = `${Math.round(z * .22)}px sans-serif`; g.textAlign = "center"; g.fillText("h " + h.toFixed(2) + " · f " + s.m[i].toFixed(2), Math.min(cv.width - 50, Math.max(50, px)), y * z + z * .97);
+    if (s.v[2 * i] >= 0) { const vx = s.v[2 * i] * z + z / 2, vy = s.v[2 * i + 1] * z + z / 2; g.fillStyle = "#f08a24"; g.beginPath(); g.moveTo(vx, vy - z * .3); g.lineTo(vx + z * .28, vy + z * .24); g.lineTo(vx - z * .28, vy + z * .24); g.closePath(); g.fill(); }
+  }
+  g.fillStyle = "#4aa3ff"; g.fillRect(s.a[0] * z + z * .2, s.a[1] * z + z * .2, z * .6, z * .6); g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(s.a[0] * z + z * .2, s.a[1] * z + z * .2, z * .6, z * .6);
+  if (s.t === b.tausch || (s.t > b.tausch && s.t < b.tausch + 3)) { g.fillStyle = "rgba(217,115,26,.85)"; g.fillRect(0, 0, cv.width, 34); g.fillStyle = "#fff"; g.font = "bold 18px sans-serif"; g.textAlign = "center"; g.fillText("Heimlicher Tausch der Kontrollierbarkeit", cv.width / 2, 23); }
+  $("koT").textContent = s.t + " / " + (b.schritte.length - 1); $("koSl").value = koI; $("koAkt").textContent = AKT[s.act];
+  $("koTausch").textContent = s.t < b.tausch ? `Tausch bei Takt ${b.tausch} (noch nicht erfolgt)` : `Tausch bei Takt ${b.tausch} ist erfolgt: die andere Pflanze ist jetzt kontrollierbar`;
+}
+
+if (location.hash === "#ko") { tab("ko"); ladeKo(); }
 if (location.hash === "#vk") { tab(false); ladeVk(); }
 if (location.hash === "#wahr") $("modus").value = "wahr";
 start().catch(e => { $("takt").textContent = "Fehler: " + e.message; });

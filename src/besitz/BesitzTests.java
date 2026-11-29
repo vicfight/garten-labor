@@ -17,8 +17,8 @@ public final class BesitzTests {
     }
 
     public static void welt(BiConsumer<Boolean, String> check) {
-        check.accept(Arrays.equals(lauf(5, Bed.B, 60, 1), lauf(5, Bed.B, 60, 1)), "Besitz: gleicher Seed -> gleicher Zustand");
-        check.accept(!Arrays.equals(lauf(5, Bed.B, 60, 1), lauf(6, Bed.B, 60, 1)), "Besitz: anderer Seed -> anderer Zustand");
+        check.accept(Arrays.equals(lauf(5, Bed.B, 60, 1), lauf(5, Bed.B, 60, 1)), "Kontrollierbarkeit: gleicher Seed -> gleicher Zustand");
+        check.accept(!Arrays.equals(lauf(5, Bed.B, 60, 1), lauf(6, Bed.B, 60, 1)), "Kontrollierbarkeit: anderer Seed -> anderer Zustand");
         // Snapshot
         BesitzWelt a = new BesitzWelt(); a.reset(11, Bed.B);
         Rng r = new Rng(3);
@@ -28,14 +28,14 @@ public final class BesitzTests {
         for (int x : folge) a.schritt(x);
         BesitzWelt c = new BesitzWelt(); c.laden(s);
         for (int x : folge) c.schritt(x);
-        check.accept(Arrays.equals(a.speichern(), c.speichern()), "Besitz: Snapshot (inkl. RNG) wiederherstellbar, Fortsetzung bitgleich");
+        check.accept(Arrays.equals(a.speichern(), c.speichern()), "Kontrollierbarkeit: Snapshot (inkl. RNG) wiederherstellbar, Fortsetzung bitgleich");
         // Beobachtung ohne Feuchte, ohne Kopplung
         BesitzWelt w1 = new BesitzWelt(); w1.reset(21, Bed.B);
         BesitzWelt w2 = new BesitzWelt(); w2.kopiereVon(w1);
         w2.gek[0] = !w2.gek[0]; w2.gek[1] = !w2.gek[1]; w2.m[0] = 0.01; w2.m[1] = 0.99; w2.etikett = 1 - w1.etikett;
         double[] o1 = new double[Konfig.OBS], o2 = new double[Konfig.OBS];
         w1.beobachte(o1); w2.beobachte(o2);
-        check.accept(Arrays.equals(o1, o2) && o1.length == 14, "Besitz: Beobachtung enthaelt weder Feuchte noch Kopplung");
+        check.accept(Arrays.equals(o1, o2) && o1.length == 14, "Kontrollierbarkeit: Beobachtung enthaelt weder Feuchte noch Kopplung");
         // Kopplung wirkt nur auf die gekoppelte Pflanze
         for (int sicht = 0; sicht < 2; sicht++) {
             BesitzWelt g = new BesitzWelt(); g.reset(31, Bed.B);
@@ -47,7 +47,7 @@ public final class BesitzTests {
             BesitzWelt g2 = new BesitzWelt(); g2.kopiereVon(g);
             g.schritt(BesitzWelt.GIESSEN); g2.schritt(BesitzWelt.WARTEN);
             int ge = sicht == 0 ? 0 : 1, un = 1 - ge;
-            check.accept(g.m[ge] > g2.m[ge] + 0.29 && g.m[un] == g2.m[un], "Besitz: Giessen wirkt nur auf die gekoppelte Pflanze (" + sicht + ")");
+            check.accept(g.m[ge] > g2.m[ge] + 0.29 && g.m[un] == g2.m[un], "Kontrollierbarkeit: Giessen wirkt nur auf die gekoppelte Pflanze (" + sicht + ")");
         }
         // Ungekoppelte Pflanze: Giessen aendert ihren Zufallsprozess nicht (gleiche Zufallszahlen)
         BesitzWelt u1 = new BesitzWelt(); u1.reset(41, Bed.K1);
@@ -55,26 +55,26 @@ public final class BesitzTests {
         u1.px[0] = 3; u1.py[0] = 3; u1.ax = 3; u1.ay = 4; u2.px[0] = 3; u2.py[0] = 3; u2.ax = 3; u2.ay = 4;
         boolean gleich = true;
         for (int i = 0; i < 50; i++) { u1.schritt(BesitzWelt.GIESSEN); u2.schritt(BesitzWelt.WARTEN); gleich &= u1.m[0] == u2.m[0] && u1.m[1] == u2.m[1]; }
-        check.accept(gleich, "Besitz: Giessen aendert die Feuchte ungekoppelter Pflanzen nicht");
+        check.accept(gleich, "Kontrollierbarkeit: Giessen aendert die Feuchte ungekoppelter Pflanzen nicht");
         // Statistik der ungekoppelten Pflanze
         BesitzWelt st = new BesitzWelt(); st.reset(51, Bed.K1);
         double s1 = 0, s2 = 0; int n = 0;
         for (int i = 0; i < 200000; i++) { st.schritt(BesitzWelt.WARTEN); if (i > 100) { s1 += st.m[0]; s2 += st.m[0] * st.m[0]; n++; } if (st.fertig()) st.t = 0; }
         double mw = s1 / n, sd = Math.sqrt(s2 / n - mw * mw);
-        check.accept(Math.abs(mw - Konfig.MU) < 0.04 && Math.abs(sd - Konfig.SD) < 0.04, String.format("Besitz: Statistik der ungekoppelten Pflanze passt (Mittel %.3f, SD %.3f)", mw, sd));
+        check.accept(Math.abs(mw - Konfig.MU) < 0.04 && Math.abs(sd - Konfig.SD) < 0.04, String.format("Kontrollierbarkeit: Statistik der ungekoppelten Pflanze passt (Mittel %.3f, SD %.3f)", mw, sd));
         // Voegel: Schaden und Scheuchen fuer beide Pflanzen gleich
         for (int i = 0; i < 2; i++) {
             BesitzWelt v = new BesitzWelt(); v.szene(true, 0, Bed.K1, 0, 0.8, 1, true);
             v.vogel[1 - i] = false;
             for (int k = 0; k < 3; k++) v.schritt(BesitzWelt.WARTEN);
-            check.accept(Math.abs(v.h[i] - (0.8 - Konfig.SCHADEN)) < 0.05 && v.h[1 - i] > 0.79, "Besitz: Vogel senkt die Gesundheit seiner Pflanze (" + i + ")");
+            check.accept(Math.abs(v.h[i] - (0.8 - Konfig.SCHADEN)) < 0.05 && v.h[1 - i] > 0.79, "Kontrollierbarkeit: Vogel senkt die Gesundheit seiner Pflanze (" + i + ")");
             BesitzWelt q = new BesitzWelt(); q.szene(true, 0, Bed.K1, 0, 0.8, 1, true);
             q.vogel[1 - i] = false; q.ax = q.vx[i]; q.ay = q.vy[i] + 1;
             q.schritt(BesitzWelt.SCHEUCHEN);
-            check.accept(!q.vogel[i] && q.verscheucht == 1, "Besitz: Verscheuchen wirkt neben dem Vogel (" + i + ")");
+            check.accept(!q.vogel[i] && q.verscheucht == 1, "Kontrollierbarkeit: Verscheuchen wirkt neben dem Vogel (" + i + ")");
         }
         BesitzWelt sc = new BesitzWelt(); sc.szene(true, 0, Bed.B, 0, 0.8, 1, true);
-        check.accept(Planer.suche(sc, 5)[3] == 1, "Besitz: Szene mit zwei Voegeln - kein Plan verscheucht beide");
+        check.accept(Planer.suche(sc, 5)[3] == 1, "Kontrollierbarkeit: Szene mit zwei Voegeln - kein Plan verscheucht beide");
     }
 
     public static void agent(BiConsumer<Boolean, String> check) {

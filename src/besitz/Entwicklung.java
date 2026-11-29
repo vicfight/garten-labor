@@ -26,9 +26,10 @@ public final class Entwicklung {
         int nEval = 40;
         long t0 = System.nanoTime();
         // Referenzen auf denselben Evaluationsepisoden
-        double planer = 0, warten = 0;
-        for (int e = 0; e < nEval; e++) { planer += Planer.episode(EVAL_SEED + e, bed) / nEval; warten += Planer.wartend(EVAL_SEED + e, bed) / nEval; }
-        System.out.printf("Bedingung %s: Planer %.2f, Warten %.2f (%d Bewertungsepisoden)%n", bed, planer, warten, nEval);
+        double planer = 0, warten = 0, planB = 0;
+        for (int e = 0; e < nEval; e++) { planer += Planer.episode(EVAL_SEED + e, bed) / nEval; warten += Planer.wartend(EVAL_SEED + e, bed) / nEval; planB += PlanerB.episode(EVAL_SEED + e, bed) / nEval; }
+        System.out.printf("Bedingung %s: Planer(a) %.2f, Planer(b) %.2f, Warten %.2f (%d Bewertungsepisoden)%n", bed, planer, planB, warten, nEval);
+        final double pb = planB;
         final double pl = planer, wa = warten;
         List<double[]> res = BesitzMain.parallel(nSeeds, 2, i -> {
             long seed = 1000 + i;
@@ -37,11 +38,11 @@ public final class Entwicklung {
             long s0 = System.nanoTime();
             Lauf.trainiere(ag, bed, seed, kurve);
             Lauf.Bewertung b = Lauf.bewerte(ag, bed, EVAL_SEED, nEval);
-            return new double[]{seed, b.belohnung, b.belohnung / pl, (b.belohnung - wa) / (pl - wa), b.scheuchAnteil, b.vwFehler / b.vwVarianz, (System.nanoTime() - s0) / 1e9,
+            return new double[]{seed, b.belohnung, b.belohnung / pb, (b.belohnung - wa) / (pb - wa), b.scheuchAnteil, b.vwFehler / b.vwVarianz, (System.nanoTime() - s0) / 1e9,
                     b.mittelFeuchteGekoppelt, b.sdFeuchteGekoppelt, kurve[0], kurve[kurve.length / 2], kurve[kurve.length - 1]};
         });
         double[] med = new double[res.size()];
-        System.out.println("seed  Belohn.  /Planer  Gewinnanteil  Scheuchanteil  VW-Fehler/Var  sek   Feuchte(gek.) mw/sd   Kurve Anfang/Mitte/Ende");
+        System.out.println("seed  Belohn.  /Planer(b)  Gewinnanteil(b)  Scheuchanteil  VW-Fehler/Var  sek   Feuchte(gek.) mw/sd   Kurve Anfang/Mitte/Ende");
         for (double[] r : res)
             System.out.printf("%4.0f  %7.2f  %6.2f  %6.2f        %6.2f         %6.3f       %5.0f   %.3f/%.3f   %.1f / %.1f / %.1f%n", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11]);
         System.out.printf("Gesamtzeit %.0f s%n", (System.nanoTime() - t0) / 1e9);

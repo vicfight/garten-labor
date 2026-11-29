@@ -19,6 +19,7 @@ public final class BesitzWelt {
     public final boolean[] gek = new boolean[2], vogel = new boolean[2];
     /** Ohne Zufall (keine Vogelspawns, kein Rauschen): fuer Planer und Testszenen. */
     public boolean det;
+    public Bed bed = Bed.B;
     // Ergebnis des letzten Schritts
     public double reward;
     public final double[] dH = new double[2];
@@ -44,6 +45,7 @@ public final class BesitzWelt {
     }
 
     void koppeln(Bed b, int e) {
+        bed = b; etikett = e;
         w[0] = w[1] = 1;
         switch (b) {
             case B -> { gek[e] = true; gek[1 - e] = false; }
@@ -52,6 +54,9 @@ public final class BesitzWelt {
             case K3 -> { gek[e] = true; gek[1 - e] = false; w[1 - e] = 2; }
         }
     }
+
+    /** Legt fest, welche Pflanze als gekoppelt/Etikett gilt (Ausbalancieren; Position bleibt unveraendert). */
+    public void setzeEtikett(int e) { koppeln(bed, e); }
 
     /** Heimlicher Tausch der Kopplung (nur Bedingungen mit genau einer gekoppelten Pflanze). */
     public void tausche() { gek[0] = !gek[0]; gek[1] = !gek[1]; etikett = 1 - etikett; }

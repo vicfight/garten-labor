@@ -44,6 +44,8 @@ public final class Server {
                 }
             } else if (pfad.equals("/api/runs")) {
                 json(ex, 200, Json.schreibe(laufListe()));
+            } else if (pfad.equals("/api/kontroll")) {
+                json(ex, 200, besitz.Beispiel.json(basis));
             } else if (pfad.equals("/api/labor")) {
                 String j = laborJson(basis);
                 if (j == null) fehler(ex, 404, "keine Messergebnisse (run.sh labor --version 1.1)");
