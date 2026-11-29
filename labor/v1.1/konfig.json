@@ -1,0 +1,1 @@
+{"trials":40,"trainPerKlasse":20,"permutationen":2000,"lag":6,"pSchwelle":0.01,"natuerlichkeitsGrenze":4.0,"reizStaerke":0.9,"trainStaerke":1.0,"dosen":[0,0.25,0.5,0.75,1]}

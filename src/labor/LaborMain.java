@@ -8,7 +8,7 @@ import java.nio.file.*;
 import java.time.Instant;
 import java.util.*;
 
-/** Haltepunkt 1: Messung aller Referenzsysteme ueber mehrere Seeds, Kriterienpruefung, labor/ergebnis.json. */
+/** Hilfsfunktionen der Aggregation (Version 1.0 wurde mit diesem Code und Commit 41f9642 gemessen; siehe labor/v1.0/). Der Messlauf 1.1 steht in {@link Labor11}. */
 public final class LaborMain {
     private LaborMain() {}
 
@@ -16,73 +16,6 @@ public final class LaborMain {
         double s = 0; int n = 0;
         for (double d : l) if (!Double.isNaN(d)) { s += d; n++; }
         return n == 0 ? Double.NaN : s / n;
-    }
-
-    public static int main(Path basis, int seeds) throws IOException {
-        Path ldir = basis.resolve("labor");
-        Messung.Konfig k = Files.exists(ldir.resolve("konfig.json"))
-                ? Messung.Konfig.ausMap(Json.obj(Json.lies(Files.readString(ldir.resolve("konfig.json")))))
-                : new Messung.Konfig();
-        Map<String, Object> krit = Json.obj(Json.lies(Files.readString(ldir.resolve("kriterien.json"))));
-        List<Object> systeme = new ArrayList<>();
-        Map<String, Map<String, Object>> agg = new LinkedHashMap<>();
-        System.out.printf("%-16s %6s %8s %8s %8s %8s %8s%n", "System", "gueltig", "B_Gew", "B_Verl", "VK", "Reakt.", "verworfen");
-        for (String name : Refs.NAMEN) {
-            List<Messung.SeedErgebnis> es = new ArrayList<>();
-            for (int s = 1; s <= seeds; s++) es.add(new Messung(k, name, s).messe());
-            Map<String, Object> m = aggregiere(name, es, k);
-            systeme.add(m);
-            agg.put(name, m);
-            System.out.printf("%-16s %3d/%-3d %8.2f %8.2f %8s %8.2f %8s%n", name, ((Number) m.get("gueltigeSeeds")).intValue(), seeds,
-                    ((Number) m.get("breiteGewinner")).doubleValue(), ((Number) m.get("breiteVerlierer")).doubleValue(),
-                    m.get("vkMittel") == null ? "n.d." : String.format("%.2f", ((Number) m.get("vkMittel")).doubleValue()),
-                    ((Number) m.get("reaktion")).doubleValue(), verworfenText(m));
-        }
-        List<Object> kr = new ArrayList<>();
-        boolean alle = true;
-        for (String name : Refs.NAMEN) {
-            Map<String, Object> m = agg.get(name), c = Json.obj(krit.get(name));
-            boolean ok;
-            String grund;
-            Double vk = m.get("vkMittel") == null ? null : ((Number) m.get("vkMittel")).doubleValue();
-            int gueltig = ((Number) m.get("gueltigeSeeds")).intValue();
-            switch (name) {
-                case "RefFenster" -> {
-                    double vmin = ((Number) c.get("vk_min")).doubleValue(), anteil = ((Number) c.get("gueltige_seeds_min_anteil")).doubleValue();
-                    ok = vk != null && vk >= vmin && gueltig >= anteil * seeds;
-                    grund = String.format("VK=%s (Soll >= %.2f), gueltige Seeds %d/%d (Soll >= %.0f%%)", vk == null ? "n.d." : String.format("%.3f", vk), vmin, gueltig, seeds, anteil * 100);
-                }
-                case "RefSpezialisten", "RefSpeicher" -> {
-                    double vmax = ((Number) c.get("vk_max")).doubleValue();
-                    ok = vk == null || vk <= vmax;
-                    grund = String.format("VK=%s (Soll <= %.2f oder nicht definiert), gueltige Seeds %d/%d, mittlere Breite Gewinner %.2f", vk == null ? "n.d." : String.format("%.3f", vk), vmax, gueltig, seeds, ((Number) m.get("breiteGewinner")).doubleValue());
-                }
-                default -> {
-                    double bmax = ((Number) c.get("breite_gewinner_max")).doubleValue(), rmin = ((Number) c.get("reaktion_min")).doubleValue();
-                    double b = ((Number) m.get("breiteGewinner")).doubleValue(), r = ((Number) m.get("reaktion")).doubleValue();
-                    ok = b <= bmax && r >= rmin;
-                    grund = String.format("mittlere Breite Gewinner %.2f (Soll <= %.1f), Reaktionsstaerke %.2f (Soll >= %.2f)", b, bmax, r, rmin);
-                }
-            }
-            alle &= ok;
-            Map<String, Object> e = new LinkedHashMap<>();
-            e.put("system", name); e.put("erfuellt", ok); e.put("begruendung", grund);
-            kr.add(e);
-            System.out.println((ok ? "  [erfuellt]       " : "  [NICHT erfuellt] ") + name + ": " + grund);
-        }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("erstellt", Instant.now().toString());
-        out.put("stufe", "A - gemessen");
-        out.put("seeds", seeds);
-        out.put("konfig", k.toMap());
-        out.put("systeme", systeme);
-        Map<String, Object> hp = new LinkedHashMap<>();
-        hp.put("bestanden", alle); hp.put("kriterien", kr);
-        out.put("haltepunkt", hp);
-        Files.createDirectories(ldir);
-        Files.writeString(ldir.resolve("ergebnis.json"), Json.schreibe(out), StandardCharsets.UTF_8);
-        System.out.println(alle ? "HALTEPUNKT 1: BESTANDEN" : "HALTEPUNKT 1: NICHT BESTANDEN");
-        return alle ? 0 : 3;
     }
 
     private static String verworfenText(Map<String, Object> m) {

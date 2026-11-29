@@ -1,6 +1,5 @@
 package garten;
 
-import labor.LaborMain;
 import lauf.Simulation;
 import web.Server;
 import welt.Config;
@@ -38,7 +37,12 @@ public final class Main {
                 Server.starte(basis, lan, port);
                 System.out.println("Weltansicht: http://" + (lan ? "0.0.0.0" : "127.0.0.1") + ":" + port + "/  (nur lesend; Strg+C beendet)");
             }
-            case "labor" -> System.exit(LaborMain.main(basis, Integer.parseInt(arg(a, "--seeds", "5"))));
+            case "labor" -> {
+                String v = arg(a, "--version", "");
+                if (v.equals("1.1")) System.exit(labor.Labor11.main(basis));
+                System.out.println("Version 1.0 ist archiviert (labor/v1.0/, Commit 41f9642) und wird nicht neu gerechnet. Benutzung: run.sh labor --version 1.1");
+                System.exit(1);
+            }
             case "kalibrierung" -> System.exit(labor.Kalibrierung.main(basis, Integer.parseInt(arg(a, "--seeds", "100"))));
             case "annahme" -> System.exit(labor.Annahme.main(basis, Integer.parseInt(arg(a, "--seeds", "5"))));
             default -> { hilfe(); System.exit(1); }
@@ -50,7 +54,7 @@ public final class Main {
                 Benutzung:
                   run.sh sim --agent zufall|regel --seed N --takte N --kopplung lokal|verteilt|situativ [--id NAME]
                   run.sh web [--lan] [--port N]
-                  run.sh labor --seeds N
+                  run.sh labor --version 1.1
                   run.sh kalibrierung [--seeds N]""");
     }
 }

@@ -1,10 +1,58 @@
 {
   "version": "1.1",
-  "status": "ENTWURF (wird in Schritt 4 vervollstaendigt und eingefroren)",
+  "festgelegt": "vor dem Messlauf eingefroren; Pruefsumme in PRUEFSUMME.txt; nichts nachtraeglich anpassen. Aenderungen gegenueber 1.0: 'nicht definiert' ist kein Bestehen; Mindestbreite und Kontrast werden getrennt bewertet; neue Reaktionsstaerke; Zufallskontrolle aus beobachteten hinweislosen Differenzen mit Gueltigkeitsregeln; abgestufte Referenzen.",
+  "seeds": {
+    "mess_von": 50000, "mess_bis": 50019,
+    "kalibrier_von": 9000, "kalibrier_bis": 9099,
+    "regel": "Messung nur mit 20 Seeds 50000-50019, die vor dem Messlauf nie verwendet wurden; Entwicklung und Kalibrierung nur mit den Seeds 9000-9099."
+  },
   "reaktionsstaerke": {
     "takte": 5,
     "nenner_min": 0.1,
     "begruendung_nenner_min": "Kleiner als jede natuerliche Zustandsaenderung der Referenzsysteme im Normalbetrieb (Zustandsrauschen 0.05-0.15 je Glied), aber gross genug, dass eine zufaellig ruhige Zeitreihe die Normierung nicht explodieren laesst.",
-    "definition": "mittlere L2-Aenderung des inneren Zustandsvektors ueber 5 Takte nach dem Eingriff gegenueber dem unberuehrten Zwillingslauf, geteilt durch die natuerliche mittlere L2-Zustandsaenderung von Takt zu Takt (im unberuehrten Lauf, gleiche 5 Takte); Nenner nach unten durch nenner_min begrenzt"
-  }
+    "definition": "mittlere L2-Aenderung des inneren Zustandsvektors ueber 5 Takte nach dem Eingriff (Hinweisreiz) gegenueber dem unberuehrten Zwillingslauf, geteilt durch die natuerliche mittlere L2-Zustandsaenderung von Takt zu Takt (unberuehrter Lauf, gleiche 5 Takte); Nenner nach unten durch nenner_min begrenzt; Aggregation je Seed: Mittel der Zaehler / max(Mittel der Nenner, nenner_min); Eingriffe: 8 Hinweispaare, Staerke 0.9, 40 Versuche je Seed"
+  },
+  "gueltigkeit": {
+    "annahme_min": 0.8,
+    "differenz_max": 0.2,
+    "regel": "Je System (ueber alle 20 Seeds zusammen, auch je abgestufte Referenz): Annahmequote der Versuchsinjektion (Dosis 1) UND der Kontrollinjektion (beobachtete hinweislose Zustandsdifferenz, auf die Norm der Versuchsinjektion gebracht; Natuerlichkeitsgrenze unveraendert 4.0) jeweils >= annahme_min UND Betrag der Differenz beider Quoten <= differenz_max (20 Prozentpunkte); sonst gilt die Messung dieses Systems als UNGUELTIG; ungueltig zaehlt als nicht erfuellt."
+  },
+  "bootstrap": {
+    "resamples": 2000, "seed": 20261130,
+    "regel": "95-%-Perzentilintervall des Mittelwerts ueber Seeds (Ziehen mit Zuruecklegen, 2000 Ziehungen); VK nur ueber Seeds mit definiertem VK (Breite Gewinner >= 3)."
+  },
+  "urteile": ["erfuellt", "nicht erfuellt", "ungueltig", "nicht definiert"],
+  "kriterien": {
+    "RefFenster": {
+      "mindestbreite": {"gewinner_breite_min": 3, "anteil_seeds_min": 0.8, "regel": "Anteil der Seeds mit Breite Gewinner >= 3 (= gueltiger VK) >= 0.8"},
+      "kontrast": {"vk_min": 0.5, "regel": "mittlerer VK ueber Seeds mit definiertem VK >= 0.5; kein Seed mit definiertem VK = nicht definiert (nicht bestanden)"}
+    },
+    "RefSpezialisten": {"breite_gewinner_max": 2.0, "regel": "mittlere Breite des Gewinners ueber alle Seeds <= 2"},
+    "RefSpeicher": {"vk_max": 0.15, "regel": "mittlerer VK ueber Seeds mit definiertem VK <= 0.15; ist der VK in keinem Seed definiert: 'nicht definiert' berichten, nicht bestanden"},
+    "RefZufall": {
+      "breite_gewinner_max": 2.0,
+      "regel_breite": "mittlere Breite des Gewinners ueber alle Seeds <= 2",
+      "regel_reaktion": "mittlere Reaktionsstaerke (neue Definition, Messseeds) >= mittlere Reaktionsstaerke von RefFenster (gleiche Definition, gleiche Eingriffe)"
+    }
+  },
+  "abgestuft": {
+    "durchrutschen": {
+      "systeme": ["Durchrutschen-0", "Durchrutschen-0.25", "Durchrutschen-0.5"],
+      "regel": "Metrik: mittlerer VK je Stufe (Seeds mit definiertem VK) mit Bootstrap-Intervall. Erfuellt, wenn fuer jedes Paar benachbarter Stufen das Mittel strikt faellt UND untere sowie obere Intervallgrenze der staerkeren Stufe strikt unter denen der schwaecheren liegen (kein Intervall enthaelt das andere); ist der VK einer Stufe nirgends definiert: nicht erfuellt."
+    },
+    "teilverteilung": {
+      "systeme": ["Teilverteilung-5", "Teilverteilung-4", "Teilverteilung-3", "Teilverteilung-2"], "soll": [5, 4, 3, 2], "toleranz": 0.5,
+      "regel": "Metrik: mittlere Breite des Gewinners ueber alle Seeds. Erfuellt, wenn |Mittel - Soll| <= 0.5 fuer alle vier Stufen."
+    },
+    "verzoegerung": {
+      "system": "Verzoegerung-3", "verzoegerung_takte": 3, "referenz": "RefFenster",
+      "regel": "Metrik: Breite des Gewinners (Mittel ueber Seeds, Bootstrap). Erfuellt, wenn obere Grenze der Variante < untere Grenze von RefFenster UND untere Grenze der Variante > 0."
+    },
+    "stoerung": {
+      "system": "Stoerung-0.9", "ausfall": 0.9, "referenz": "RefFenster",
+      "regel": "wie verzoegerung"
+    },
+    "gueltigkeit": "Die Gueltigkeitsregel gilt auch fuer jede abgestufte Referenz; ist eine beteiligte Stufe ungueltig, lautet das Urteil des Kriteriums 'ungueltig' (zaehlt als nicht erfuellt); die Zahlenlage wird zusaetzlich berichtet."
+  },
+  "gesamt": "HALTEPUNKT 1 (Version 1.1): BESTANDEN nur wenn jedes Kriterium 'erfuellt' lautet; sonst NICHT BESTANDEN."
 }

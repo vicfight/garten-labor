@@ -28,6 +28,27 @@ public final class LaborTests {
             Messung.tick(w1, a1); Messung.tick(w2, a2);
             check.accept(!Arrays.equals(a1.getState(), a2.getState()), "Zwillingslauf unterscheidet sich nach dem Hinweis: " + sys);
         }
+        // Messlauf 1.1 Ende-zu-Ende in Temp-Verzeichnis mit KALIBRIER-Seeds (nie mit den Messseeds 50000-50019)
+        try {
+            java.nio.file.Path tmp = java.nio.file.Files.createTempDirectory("lab11"), v = tmp.resolve("labor/v1.1");
+            java.nio.file.Files.createDirectories(v);
+            String kb = java.nio.file.Files.readString(java.nio.file.Path.of("labor/v1.1/kriterien.json"));
+            check.accept(kb.contains("\"mess_von\": 50000, \"mess_bis\": 50019"), "Kriterien 1.1 enthalten Messseeds 50000-50019");
+            String kt = kb.replace("\"mess_von\": 50000, \"mess_bis\": 50019", "\"mess_von\": 9090, \"mess_bis\": 9091");
+            String cf = "{\"trials\":8,\"trainPerKlasse\":6,\"permutationen\":200,\"lag\":6,\"pSchwelle\":0.01,\"natuerlichkeitsGrenze\":4.0,\"reizStaerke\":0.9,\"trainStaerke\":1.0,\"dosen\":[0,0.5,1]}";
+            java.nio.file.Files.writeString(v.resolve("kriterien.json"), kt);
+            java.nio.file.Files.writeString(v.resolve("konfig.json"), cf);
+            check.accept(Labor11.main(tmp) == 2, "Messlauf ohne Pruefsumme-Datei wird abgelehnt");
+            java.nio.file.Files.writeString(v.resolve("PRUEFSUMME.txt"), util.Json.sha256(kt.getBytes(java.nio.charset.StandardCharsets.UTF_8)) + "\n" + util.Json.sha256(cf.getBytes(java.nio.charset.StandardCharsets.UTF_8)) + "\n");
+            int rc = Labor11.main(tmp);
+            check.accept(rc == 0 || rc == 3, "Messlauf 1.1 laeuft durch (Testverzeichnis)");
+            String er = java.nio.file.Files.readString(v.resolve("ergebnis.json"));
+            check.accept(er.contains("HALTEPUNKT 1 (Version 1.1): ") && er.contains("pruefsummeKriterien") && er.contains("Durchrutschen-0.25") && er.contains("quoteKontrolle"), "ergebnis.json 1.1 enthaelt Gesamturteil, Pruefsumme, abgestufte Referenzen, Annahmequoten");
+            check.accept(Labor11.main(tmp) == 2, "zweiter Messlauf wird abgelehnt");
+            java.nio.file.Files.delete(v.resolve("ergebnis.json"));
+            java.nio.file.Files.writeString(v.resolve("kriterien.json"), kt.replace("0.15", "0.16"));
+            check.accept(Labor11.main(tmp) == 2, "geaenderte Kriterien (Pruefsumme) werden abgelehnt");
+        } catch (java.io.IOException e) { check.accept(false, "Messlauf-Test: " + e); }
         // Auswertungsregeln (Schritt 3): Bootstrap, Monotonie, Soll-Ist, "sinkt aber bleibt"
         {
             double[] x = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0}, bs = Auswertung.bootstrap(x);

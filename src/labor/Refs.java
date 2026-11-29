@@ -40,9 +40,9 @@ public final class Refs {
     }
 
     /**
-     * Parametrisierte RefFenster-Variante (kennt die Messlogik nicht). z = [a0..a3 | c0..c3 | timer | m0..m3].
-     * durchrutsch: Wahrscheinlichkeit je Takt, mit der der Inhalt eines unterlegenen (nicht aufgenommenen, erkannten) Reizes
-     * die gerade abgefragte Verwendung erreicht (Speicher m, Abklingen 0.95 je Takt).
+     * Parametrisierte RefFenster-Variante (kennt die Messlogik nicht). z = [a0..a3 | c0..c3 | timer] (wie RefFenster).
+     * durchrutsch: Wahrscheinlichkeit je Takt, mit der der Inhalt eines unterlegenen (erkannten, aber nicht aufgenommenen) Reizes
+     * die gerade abgefragte Verwendung erreicht (Gewicht = Detektorspur des Vortakts z[k]).
      * nVerw: Fensterinhalt erreicht nur die Verwendungen 0..nVerw-1. verz: Fensterinhalt wird erst verz Takte nach der Aufnahme weitergeleitet.
      * ausfall: Wahrscheinlichkeit je Takt und Verwendung, mit der die Weiterleitung des Fensterinhalts ausfaellt.
      */
@@ -50,15 +50,15 @@ public final class Refs {
         final double durchrutsch, ausfall;
         final int nVerw, verz;
         FensterVariante(String name, double durchrutsch, int nVerw, int verz, double ausfall) {
-            super(name, 13);
+            super(name, 9);
             this.durchrutsch = durchrutsch; this.nVerw = nVerw; this.verz = verz; this.ausfall = ausfall;
         }
         public int act(float[] o) {
             double[] a = new double[4];
             for (int i = 0; i < 4; i++) a[i] = cue(o, i) + SIGMA * rng.gauss();
             double cDurch = rng.nextDouble(), cAus = rng.nextDouble();     // feste Anzahl Zufallszahlen je Takt
-            double[] schwach = new double[4];
-            for (int k = 0; k < 4; k++) schwach[k] = 0.15 * klemme(z[k]);
+            double[] schwach = new double[4], schwachAlt = new double[4];
+            for (int k = 0; k < 4; k++) { schwach[k] = 0.15 * klemme(z[k]); schwachAlt[k] = klemme(z[k]); }
             float timer = z[8];
             if (timer > 0) {
                 timer -= 1;
@@ -68,17 +68,13 @@ public final class Refs {
                 for (int i = 1; i < 4; i++) if (a[i] > a[b]) b = i;
                 if (a[b] > THETA) { for (int k = 0; k < 4; k++) z[4 + k] = k == b ? 1 : 0; timer = Fenster.W; }
             }
-            for (int k = 0; k < 4; k++) {
-                z[9 + k] *= 0.95f;
-                if (a[k] > THETA && z[4 + k] == 0) z[9 + k] = 1;           // erkannt, aber nicht aufgenommen
-            }
             for (int k = 0; k < 4; k++) z[k] = (float) a[k];
             z[8] = timer;
             int u = situation(o);
             double[] w = new double[4];
             boolean sichtbar = u >= 0 && u < nVerw && timer > 0 && (Fenster.W - timer) >= verz && !(cAus < ausfall);
             for (int k = 0; k < 4; k++) w[k] = (sichtbar ? z[4 + k] : 0) + (u == 0 ? schwach[k] : 0);
-            if (u >= 0 && cDurch < durchrutsch) for (int k = 0; k < 4; k++) w[k] = Math.max(w[k], z[9 + k]);
+            if (u >= 0 && cDurch < durchrutsch) for (int k = 0; k < 4; k++) if (z[4 + k] == 0) w[k] = Math.max(w[k], schwachAlt[k]);
             return entscheide(u, w);
         }
     }
