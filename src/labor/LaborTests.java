@@ -33,15 +33,27 @@ public final class LaborTests {
         for (int sd = 9000; sd < 9020; sd++) { rf += Kalibrierung.reaktion("RefFenster", sd, 0.1) / 20; rz += Kalibrierung.reaktion("RefZufall", sd, 0.1) / 20; }
         check.accept(rz >= rf, "Kalibrierung: Reaktionsstaerke RefZufall >= RefFenster (" + String.format("%.2f", rz) + " vs " + String.format("%.2f", rf) + ")");
         check.accept(Double.isFinite(Kalibrierung.reaktion("RefZufall", 9001, 0.1)) && Kalibrierung.reaktion("RefZufall", 9001, 1e9) < 1e-3, "Kalibrierung: Nenner-Untergrenze wirkt");
+        check.accept(Annahme.gueltig(0.95, 0.85) && !Annahme.gueltig(0.95, 0.7) && !Annahme.gueltig(0.7, 0.7) && !Annahme.gueltig(1.0, 0.79) && Annahme.gueltig(1.0, 0.8), "Gueltigkeitsregel Annahmequoten (>= 80 %, Differenz <= 20 Punkte)");
         // Kontrollinjektion: gleiche Norm, andere Richtung
         Rng r = new Rng(5);
         float[] d = new float[9];
         for (int i = 0; i < d.length; i++) d[i] = (float) (r.gauss() * 3);
-        float[] z = Messung.zufallsRichtung(d, r);
-        double n1 = 0, n2 = 0, dot = 0;
-        for (int i = 0; i < d.length; i++) { n1 += d[i] * d[i]; n2 += z[i] * z[i]; dot += d[i] * z[i]; }
-        check.accept(Math.abs(Math.sqrt(n1) - Math.sqrt(n2)) < 1e-4, "Kontrollinjektion hat gleiche Norm");
-        check.accept(Math.abs(dot / Math.sqrt(n1 * n2)) < 0.95, "Kontrollinjektion hat andere Richtung");
+        float[] z = Messung.normiere(d, 7.5);
+        double n1 = 0, n2 = 0;
+        for (int i = 0; i < d.length; i++) n1 += d[i] * d[i];
+        n2 = Messung.norm(z);
+        check.accept(Math.abs(Math.sqrt(n1) - Messung.norm(Messung.normiere(d, Math.sqrt(n1)))) < 1e-4 && Math.abs(n2 - 7.5) < 1e-4, "Normierung: Zielnorm exakt");
+        {   // Kontrollrichtung: gleiche Norm wie Versuchsinjektion, stammt aus Differenz zweier hinweisloser Laeufe (nicht beliebig zufaellig)
+            Messung mk = new Messung(k, "RefFenster", 9000);
+            Messung.Snap sk = mk.snap(1000, 2000000);
+            float[] dd = new float[9];
+            for (int i = 0; i < 9; i++) dd[i] = (float) (r.gauss() * 3);
+            float[] c1 = mk.kontrollRichtung(sk, dd), c2 = mk.kontrollRichtung(sk, dd);
+            check.accept(Math.abs(Messung.norm(c1) - Messung.norm(dd)) < 1e-3, "Kontrollrichtung hat die Norm der Versuchsinjektion");
+            boolean nurA = true;
+            for (int i = 4; i < 9; i++) nurA &= Math.abs(c1[i]) < 1e-6;   // hinweislos: Fenster-Inhalt/Timer unveraendert
+            check.accept(nurA && !Arrays.equals(c1, c2), "Kontrollrichtung stammt aus hinweislosen Lauf-Differenzen (RefFenster: nur Eingangsglieder), unterschiedlich je Ziehung");
+        }
         // Natuerlichkeitspruefung verwirft (Rueckgabe -1), normale Injektion nicht
         Messung m = new Messung(k, "RefFenster", 1);
         Object[] tr = m.trainiere();

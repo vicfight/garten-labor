@@ -40,6 +40,7 @@ public final class Main {
             }
             case "labor" -> System.exit(LaborMain.main(basis, Integer.parseInt(arg(a, "--seeds", "5"))));
             case "kalibrierung" -> System.exit(labor.Kalibrierung.main(basis, Integer.parseInt(arg(a, "--seeds", "100"))));
+            case "annahme" -> System.exit(labor.Annahme.main(basis, Integer.parseInt(arg(a, "--seeds", "5"))));
             default -> { hilfe(); System.exit(1); }
         }
     }

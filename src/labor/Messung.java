@@ -85,6 +85,7 @@ public final class Messung {
         public double reaktion, typImpl, typOrig, typBasis;
         public int trialsGesamt, ohneGewinner, ersterGewinnt, mitGewinner;
         public int[] verworfen = new int[5], laeufe = new int[5]; // dosis, zufall, anderer, entfernen, wiederherstellen
+        public int versuchLaeufe, versuchVerworfen, kontrollLaeufe, kontrollVerworfen; // Annahmequote Versuchsinjektion (Dosis 1) und Kontrolle (beobachtete Differenz)
         public double natMaxAbstand, mitRate, entfRate, wiedRate;
     }
 
@@ -93,12 +94,13 @@ public final class Messung {
     final Konfig k;
     final String system;
     final long seed;
-    private long nuZaehler;
+    private long nuZaehler, ctrlZaehler;
     private double natMax;
 
     public Messung(Konfig k, String system, long seed) {
         this.k = k; this.system = system; this.seed = seed;
         nuZaehler = seed * 10_000_000L + 100_000L;
+        ctrlZaehler = 8_000_000_000L + seed * 1_000_000L;
     }
 
     // ---- Grundbausteine ----
@@ -205,16 +207,36 @@ public final class Messung {
         return any;
     }
 
-    /** Kontrollinjektion: zufaellige Richtung, exakt gleiche Norm wie d. */
-    static float[] zufallsRichtung(float[] d, Rng rv) {
-        double norm = 0, rn = 0;
-        for (float v : d) norm += (double) v * v;
-        norm = Math.sqrt(norm);
-        float[] r = new float[d.length];
-        for (int j = 0; j < r.length; j++) { r[j] = (float) rv.gauss(); rn += (double) r[j] * r[j]; }
-        rn = Math.sqrt(rn);
-        for (int j = 0; j < r.length; j++) r[j] = (float) (r[j] / rn * norm);
+    /** Skaliert v auf die Euklid-Norm norm (Nullvektor bleibt Nullvektor). */
+    static float[] normiere(float[] v, double norm) {
+        double n = 0;
+        for (float x : v) n += (double) x * x;
+        n = Math.sqrt(n);
+        float[] r = new float[v.length];
+        if (n < 1e-9) return r;
+        for (int j = 0; j < r.length; j++) r[j] = (float) (v[j] / n * norm);
         return r;
+    }
+
+    static double norm(float[] v) {
+        double n = 0;
+        for (float x : v) n += (double) x * x;
+        return Math.sqrt(n);
+    }
+
+    /**
+     * Kontrollinjektion (Version 1.1): beobachtete Zustandsdifferenz OHNE Hinweisreiz (zwei natuerliche Folgezustaende derselben Lage S mit
+     * verschiedenen Rausch-Seeds), auf die Norm der Versuchsinjektion d gebracht. Bis zu 5 Versuche, falls die Differenz ~0 ist.
+     */
+    float[] kontrollRichtung(Snap s, float[] d) {
+        double nd = norm(d);
+        float[] diff = new float[d.length];
+        for (int versuch = 0; versuch < 5; versuch++) {
+            float[] x = zNach(s, ++ctrlZaehler, new int[0], k.staerke), y = zNach(s, ++ctrlZaehler, new int[0], k.staerke);
+            for (int j = 0; j < diff.length; j++) diff[j] = x[j] - y[j];
+            if (norm(diff) > 1e-9) break;
+        }
+        return normiere(diff, nd);
     }
 
     // ---- Hauptmessung ----
@@ -258,7 +280,6 @@ public final class Messung {
                 if (win[j] >= 0 && win[j] != win[i] && win[j] != los[i]) { anderer[i] = j; break; }
             }
         }
-        Rng rv = new Rng(seed * 131 + 17);
         List<Op> leer = new ArrayList<>();
         for (int i = 0; i < nT; i++) {
             if (win[i] < 0) continue;
@@ -267,10 +288,12 @@ public final class Messung {
                 for (int d = 0; d < nD; d++) {
                     aD[d][u][i] = laufe(S, u, ++nuZaehler, new int[0], List.of(new Op(1, delta[i], k.dosen[d])), nat);
                     E.laeufe[0]++; if (aD[d][u][i] < 0) E.verworfen[0]++;
+                    if (d == nD - 1) { E.versuchLaeufe++; if (aD[d][u][i] < 0) E.versuchVerworfen++; }
                 }
-                float[] r = zufallsRichtung(delta[i], rv);
+                float[] r = kontrollRichtung(S, delta[i]);
                 aR[u][i] = laufe(S, u, ++nuZaehler, new int[0], List.of(new Op(1, r, 1)), nat);
                 E.laeufe[1]++; if (aR[u][i] < 0) E.verworfen[1]++;
+                E.kontrollLaeufe++; if (aR[u][i] < 0) E.kontrollVerworfen++;
                 if (anderer[i] >= 0) {
                     aA[u][i] = laufe(S, u, ++nuZaehler, new int[0], List.of(new Op(1, delta[anderer[i]], 1)), nat);
                     E.laeufe[2]++; if (aA[u][i] < 0) E.verworfen[2]++;
