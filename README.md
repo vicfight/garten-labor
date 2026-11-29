@@ -19,7 +19,7 @@ JDK 21 (nur `javac`/`java`; keine Bibliotheken, kein Maven/Gradle).
 - `welt/`: "Der dunkle Garten" (16×16, deterministisch aus dem Seed, RNG-Zustand im Snapshot). Pflanzen mit verdecktem Bedarf (sichtbar nur als Blattstufe grün/gelb/braun), Vogel, flackernde Lampen, Hindernisse, vier Hinweisreize H1..H4 mit Stärke und Kopplung lokal/verteilt/situativ. Agent sieht nur 5×5 Felder (250 Werte, keine verdeckten Größen; per Test geprüft). Belohnung getrennt für Vogel, Pflanzen, Hinweis-Regel, Wette.
 - `agent/`: Schnittstelle `act/getState/setState/name`; Zufallsagent und einfacher Regelagent (ignoriert Hinweise).
 - `lauf/`: Protokoll `runs/<id>/log.jsonl` (nur anhängend, eine Zeile je Takt) und `config.json` (alle Parameter, Seed, SHA-256, Layout). Snapshot/Wiederherstellung von Welt, RNG und Agent; bitgleiches Protokoll ab Takt 200 ist getestet.
-- `web/`: `com.sun.net.httpserver`, nur GET (alles andere 405), liest nur Dateien (`runs/`, `labor/ergebnis.json`). Endpunkte: `/`, `/api/runs`, `/api/run/<id>/config`, `/api/run/<id>/steps?from=&to=`, `/api/labor`. Ansicht "Welt" mit Umschalter "Was der Agent sieht" / "Was wirklich ist". URL-Anker `#vk` und `#wahr` öffnen direkt die Ansicht Verfügbarkeit bzw. den Wahr-Modus.
+- `web/`: `com.sun.net.httpserver`, nur GET (alles andere 405), liest nur Dateien (`runs/`, `labor/ergebnis.json`). Endpunkte: `/`, `/api/runs`, `/api/run/<id>/config`, `/api/run/<id>/steps?from=&to=`, `/api/labor` (liefert `labor/v1.0` und `labor/v1.1`). Ansicht "Welt" mit Umschalter "Was der Agent sieht" / "Was wirklich ist", Ansicht "Messlabor" (Version 1.1 und 1.0). URL-Anker `#vk` und `#wahr`.
 
 ## Stufe 2 – Messlabor (`labor/`)
 - Fünf Verwendungen: Sofortreaktion, verzögerte Nutzung (Lag 6 Takte, Quelle weg), Umweg, Wette, Revision. Jede hat eine eigene Abfragesituation in der Welt und je Hinweistyp eine festgelegte "so-als-ob-wahrgenommen"-Handlung (Tabelle `RefBasis.T`; eine Festlegung des Labors, keine Weltregel).
@@ -27,9 +27,9 @@ JDK 21 (nur `javac`/`java`; keine Bibliotheken, kein Maven/Gradle).
 - Verfahren A: gleiche Lage/Vorgeschichte (Snapshot), zwei gleich starke Reize (0.9), nur anderer Rausch-Seed; ein getrennter Nearest-Centroid-Ausleser (auf eigenen Läufen trainiert) bestimmt, welcher Inhalt sich durchgesetzt hat.
 - Verfahren B: Zwillingslauf (mit/ohne Hinweis, gleicher Rausch-Seed), Zustandsdifferenz in einen dritten Lauf ohne Hinweis verpflanzt (Dosis 0, .25, .5, .75, 1), Entfernen und Wiederherstellen, Kontrollen Zufallsrichtung (gleiche Norm) und Differenz eines anderen Hinweistyps, Natürlichkeitsprüfung (RMS-z-Abstand zur Verteilung natürlicher Zustände; Grenze in `labor/konfig.json`; verworfene Läufe werden gezählt).
 - Breite = Zahl der Verwendungen mit Effekt über beiden Kontrollen (einseitiger Permutationstest, p < 0.01). VK = (B_Gewinner − B_Verlierer)/Summe, nur gültig bei B_Gewinner ≥ 3. Gewinner/Verlierer kommen vom Ausleser, nie von der Breite.
-- Kriterien vorab in `labor/kriterien.json`, Schwellen nicht angepasst.
+- Kriterien 1.0 in `labor/v1.0/kriterien.json`, Kriterien 1.1 in `labor/v1.1/kriterien.json` (eingefroren, Prüfsumme).
 
-### Ergebnis Haltepunkt 1 (`./run.sh labor --seeds 10`)
+### Haltepunkt 1.0 (archiviert in `labor/v1.0/`, Code-Stand Commit 41f9642): NICHT BESTANDEN
 | System | gültige Seeds | Breite G | Breite V | VK |
 |---|---|---|---|---|
 | RefFenster | 10/10 | 5.00 | 0.00 | 1.00 |
@@ -37,7 +37,26 @@ JDK 21 (nur `javac`/`java`; keine Bibliotheken, kein Maven/Gradle).
 | RefSpeicher | 9/10 | 3.00 | 3.50 | -0.02 |
 | RefZufall | 0/10 | 0.10 | 0.00 | nicht definiert |
 
-**NICHT BESTANDEN**: Drei der vier Kriterien sind erfüllt. `RefZufall` ist zwar nicht inhaltsgetreu (Breite 0.1), erfüllt aber nicht die vorab festgelegte Nebenbedingung "reagiert stark" (Reaktionsstärke 0.07, Soll ≥ 0.30). Ursache: Der Ruhezustand des Zufallsnetzes ist selbst schon unruhig (die Standardhandlung wird auch ohne Hinweis oft verlassen), und die Auslesung erfolgt nach dem Zustandsupdate, sodass die verpflanzte Differenz durch die Rückkopplung gedämpft wird. Das ist eine Eigenschaft der Verdrahtung, kein Messfehler; sie wurde bewusst nicht nachgebessert.
+RefZufall reagierte zu schwach (0.07, Soll >= 0.30); außerdem methodische Schwächen (Zufallskontrolle fast immer verworfen, "nicht definiert" galt als Bestehen). Grundsatz der Reparatur: das Messinstrument reparieren, nicht das Ergebnis.
+
+### Reparaturprotokoll 1.1 (`labor/v1.1/`)
+- **Reaktionsstärke neu** (`run.sh kalibrierung`, Klasse `Kalibrierung`, ohne Messcode): mittlere L2-Zustandsänderung über 5 Takte nach dem Eingriff gegenüber dem unberührten Zwillingslauf, geteilt durch die natürliche Takt-zu-Takt-Änderung; Nenner mindestens 0.1. Schwelle: RefZufall >= RefFenster.
+- **RefZufall geändert** (nur anhand des Kalibriertests, Seeds 9000-9099, danach eingefroren): Auslesen vor dem Zustandsupdate; Rauschen nur im Zustand; Eingangsverstärkung 1 -> 4; Selbstrückkopplung der Glieder 0 -> 3. Kalibrierwerte: Original 0.95, nach Auslesen/Rauschen 3.79, final **33.84** (RefFenster 19.15).
+- **Zufallskontrolle**: beobachtete hinweislose Zustandsdifferenz, auf die Norm der Versuchsinjektion skaliert; Natürlichkeitsgrenze 4.0 unverändert. Gültigkeit je System: beide Annahmequoten >= 80 % und Differenz <= 20 Punkte, sonst UNGÜLTIG (zählt als nicht erfüllt).
+- **Abgestufte Referenzen** (`FensterVariante`): Durchrutschen 0/0.25/0.5, Teilverteilung 5/4/3/2, Verzögerung 3 Takte, Störung 90 % Ausfall. Regeln mit 95-%-Bootstrap in `labor/v1.1/kriterien.json`.
+- Kriterien (SHA-256 in `PRUEFSUMME.txt`) wurden im Commit "Kriterien 1.1 eingefroren" VOR dem Messlauf festgeschrieben; Messlauf mit 20 neuen Seeds 50000-50019, einmal, ohne Neustart.
+
+### Ergebnis Haltepunkt 1.1: **HALTEPUNKT 1 (Version 1.1): NICHT BESTANDEN**
+| System | Breite G (95-%-Int.) | VK (Int.) | Annahme Versuch / Kontrolle | Urteil |
+|---|---|---|---|---|
+| RefFenster | 5.00 [5.00; 5.00] | 0.967 [0.917; 1.000] | 100 % / 0.4 % | ungültig |
+| RefSpezialisten | 2.05 [2.00; 2.15] | 0.200 (1 gültiger Seed) | 97.4 % / 95.0 % | nicht erfüllt (Breite 2.05 > 2) |
+| RefSpeicher | 4.05 [3.45; 4.60] | -0.005 [-0.047; 0.040] (16/20) | 100 % / 100 % | erfüllt |
+| RefZufall | 0.00 [0.00; 0.00] | nicht definiert | 9.5 % / 3.5 % | ungültig (Reaktionsstärke 35.3 vs. 19.3) |
+
+Abgestufte Referenzen (alle "ungültig", weil auf RefFenster aufbauend und Kontrollquote 0.4 %): a) VK 1.000 / 0.938 / 0.575, Zahlenlage nicht streng monoton nach Regel (obere Intervallgrenzen 1.0 / 1.0); b) Breite 5.00 / 4.00 / 3.00 / 2.00, Soll getroffen; c) Verzögerung Breite 1.10 [1.00; 1.25]; d) Störung 0.90 [0.50; 1.35]: beide sinken, bleiben > 0.
+
+**Hauptbefund:** Die in 1.1 festgelegte Zufallskontrolle (beobachtete hinweislose Differenz, gleiche Norm) ist für RefFenster-artige Systeme strukturell nicht annehmbar (Annahme 0.4 %): Ohne Hinweis liegen ihre Zustände auf einer kleinen Mannigfaltigkeit, die Versuchsinjektion hat dagegen eine große Norm (Fensterinhalt, Timer). Die Messung ist dadurch für alle RefFenster-basierten Systeme per Regel ungültig, unabhängig vom VK. Auch RefZufall wird ungültig (Annahme Versuch 9.5 %): das nach der Kalibrierung eingefrorene Haltenetz liegt außerhalb der Natürlichkeitsgrenze. Beides wurde bewusst nicht nachgebessert (kein zweiter Lauf).
 
 ## Aussagegrenzen (was das NICHT zeigt)
 - Alles ist "Stufe A – gemessen": Verhaltens- und Zustandsstatistik handverdrahteter Systeme. Es folgt nichts über Erleben, Bewusstsein oder Verständnis.
@@ -46,6 +65,11 @@ JDK 21 (nur `javac`/`java`; keine Bibliotheken, kein Maven/Gradle).
 - Gewinner/Verlierer sind relativ zu einem Ausleser; ein anderer Ausleser kann anders einteilen.
 
 ## Bekannte Schwächen
+- (1.1) Kontrollinjektion für RefFenster-artige Systeme nicht annehmbar (0.4 %), RefZufall (nach Kalibrierung) Versuchsinjektion 9.5 %: Gültigkeitsregel greift, Haltepunkt 1.1 damit nicht erreichbar. Eine Version 1.2 müsste die Kontrolle neu entwerfen (nicht in diesem Lauf).
+- (1.1) Reaktionsstärke ist empfindlich gegenüber der Nenner-Untergrenze; RefFensters Wert wird vom Timer-Glied dominiert; RefZufall erreicht den Wert als schwach verrauschtes Haltenetz.
+- (1.1) Monotonie-Regel a) verlangt Verschiebung beider Intervallgrenzen; bei VK-Deckelung bei 1.0 ist sie schwer zu erfüllen.
+- RefSpezialisten hat Breite 2.05 (Soll <= 2) bei nur ~1 gültigen Seed: Schwellenwert-Grenzfall.
+- `labor/ergebnis.json` (altes Top-Level-Ergebnis) ist nicht mehr maßgeblich; maßgeblich sind `labor/v1.0/` und `labor/v1.1/`.
 - Zufallsrichtung-Kontrolle bei `RefFenster` wird fast immer von der Natürlichkeitsprüfung verworfen (1993 von 2000); die Breite dort stützt sich praktisch nur auf die Kontrolle "anderer Hinweistyp".
 - Verlierer-/Gewinnerrate bei `RefSpeicher` ist ca. 0.5, weil beide Inhalte gleichzeitig um dieselbe Handlung konkurrieren; Breite schwankt (Seed-Streuung VK 0.19).
 - Natürlichkeitsabstand ist diagonal (keine Kovarianz); Grenze 4.0 wurde vor der Messung gesetzt, nicht begründet kalibriert.
