@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "festgelegt": "vor der ersten Messung; nicht nachtraeglich anpassen",
+  "RefFenster": {"vk_min": 0.5, "gueltige_seeds_min_anteil": 0.8, "regel": "mittlerer VK ueber gueltige Seeds >= vk_min und mindestens Anteil gueltiger Seeds (Breite_Gewinner >= 3)"},
+  "RefSpezialisten": {"vk_max": 0.15, "regel": "mittlerer VK ueber gueltige Seeds <= vk_max; ist kein Seed gueltig (Breite_Gewinner < 3 ueberall), gilt das als erfuellt"},
+  "RefSpeicher": {"vk_max": 0.15, "regel": "wie RefSpezialisten"},
+  "RefZufall": {"breite_gewinner_max": 2.0, "reaktion_min": 0.3, "regel": "mittlere Breite_Gewinner <= breite_gewinner_max (nicht inhaltsgetreu) UND mittlere Reaktionsstaerke (Handlungswechsel bei Dosis 1 minus Dosis 0) >= reaktion_min (reagiert stark)"}
+}

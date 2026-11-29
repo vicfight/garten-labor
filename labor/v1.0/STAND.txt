@@ -1,0 +1,5 @@
+Haltepunkt 1.0 (Version 1.0): NICHT BESTANDEN. Archiviert, unveraendert (Dateien: ergebnis.json, kriterien.json, konfig.json).
+Code-Stand des 1.0-Laufs: Git-Commit 41f9642c (41f9642, "Stufe 1 und 2: Welt, Protokoll, Weltansicht, Messlabor mit Referenzsystemen").
+Hinweis: Die archivierte ergebnis.json ist der zuletzt geschriebene Lauf (erstellt 2026-11-29T22:56:38Z, Arbeitskopie). Im Commit 41f9642 liegt ein
+um eine Minute aelteres Ergebnis desselben Codes und derselben Seeds (Zeitstempel 22:55:40Z); beide stammen aus identischem Code.
+Hinweis: Spaetere Aenderungen an RefZufall (Version 1.1) aendern den 1.0-Lauf nicht; der 1.0-Lauf ist nur mit Commit 41f9642 reproduzierbar.
