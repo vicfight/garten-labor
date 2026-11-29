@@ -47,6 +47,7 @@ public final class Main {
                 java.nio.file.Path p = web.Export.main(basis);
                 System.out.println("Geschrieben: " + p + " (" + java.nio.file.Files.size(p) / 1024 + " KB)");
             }
+            case "besitz" -> System.exit(besitz.BesitzMain.main(basis, a));
             case "kalibrierung" -> System.exit(labor.Kalibrierung.main(basis, Integer.parseInt(arg(a, "--seeds", "100"))));
             case "annahme" -> System.exit(labor.Annahme.main(basis, Integer.parseInt(arg(a, "--seeds", "5"))));
             default -> { hilfe(); System.exit(1); }
@@ -60,6 +61,7 @@ public final class Main {
                   run.sh web [--lan] [--port N]
                   run.sh labor --version 1.1
                   run.sh kalibrierung [--seeds N]
+                  run.sh besitz --entwicklung | --messung
                   run.sh export""");
     }
 }

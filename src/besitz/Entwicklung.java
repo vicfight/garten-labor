@@ -1,0 +1,50 @@
+package besitz;
+
+import besitz.BesitzWelt.Bed;
+
+import java.nio.file.*;
+import java.util.*;
+
+/** Entwicklungslaeufe (nur Seeds 1000-1009): Aufgabenbelohnung, Vorhersagefehler. KEINE Messgroessen M1-M3. */
+public final class Entwicklung {
+    private Entwicklung() {}
+
+    public static final long EVAL_SEED = 800000L;
+
+    public static int main(Path basis, String[] a) throws Exception {
+        Bed bed = Bed.valueOf(BesitzMain.arg(a, "--bedingung", "B"));
+        Agent.Lern lern = new Agent.Lern();
+        lern.episoden = Integer.parseInt(BesitzMain.arg(a, "--episoden", "" + lern.episoden));
+        lern.hidden = Integer.parseInt(BesitzMain.arg(a, "--hidden", "" + lern.hidden));
+        lern.lrPol = Double.parseDouble(BesitzMain.arg(a, "--lrPol", "" + lern.lrPol));
+        lern.lrVw = Double.parseDouble(BesitzMain.arg(a, "--lrVw", "" + lern.lrVw));
+        lern.entropie = Double.parseDouble(BesitzMain.arg(a, "--entropie", "" + lern.entropie));
+        lern.gamma = Double.parseDouble(BesitzMain.arg(a, "--gamma", "" + lern.gamma));
+        lern.rSkala = Double.parseDouble(BesitzMain.arg(a, "--rSkala", "" + lern.rSkala));
+        lern.acBatch = Integer.parseInt(BesitzMain.arg(a, "--acBatch", "" + lern.acBatch));
+        int nSeeds = Integer.parseInt(BesitzMain.arg(a, "--seeds", "10"));
+        int nEval = 40;
+        long t0 = System.nanoTime();
+        // Referenzen auf denselben Evaluationsepisoden
+        double planer = 0, warten = 0;
+        for (int e = 0; e < nEval; e++) { planer += Planer.episode(EVAL_SEED + e, bed) / nEval; warten += Planer.wartend(EVAL_SEED + e, bed) / nEval; }
+        System.out.printf("Bedingung %s: Planer %.2f, Warten %.2f (%d Bewertungsepisoden)%n", bed, planer, warten, nEval);
+        final double pl = planer, wa = warten;
+        List<double[]> res = BesitzMain.parallel(nSeeds, 2, i -> {
+            long seed = 1000 + i;
+            Agent ag = new Agent(seed, lern);
+            double[] kurve = new double[lern.episoden / Lauf.BLOCK];
+            long s0 = System.nanoTime();
+            Lauf.trainiere(ag, bed, seed, kurve);
+            Lauf.Bewertung b = Lauf.bewerte(ag, bed, EVAL_SEED, nEval);
+            return new double[]{seed, b.belohnung, b.belohnung / pl, (b.belohnung - wa) / (pl - wa), b.scheuchAnteil, b.vwFehler / b.vwVarianz, (System.nanoTime() - s0) / 1e9,
+                    b.mittelFeuchteGekoppelt, b.sdFeuchteGekoppelt, kurve[0], kurve[kurve.length / 2], kurve[kurve.length - 1]};
+        });
+        double[] med = new double[res.size()];
+        System.out.println("seed  Belohn.  /Planer  Gewinnanteil  Scheuchanteil  VW-Fehler/Var  sek   Feuchte(gek.) mw/sd   Kurve Anfang/Mitte/Ende");
+        for (double[] r : res)
+            System.out.printf("%4.0f  %7.2f  %6.2f  %6.2f        %6.2f         %6.3f       %5.0f   %.3f/%.3f   %.1f / %.1f / %.1f%n", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11]);
+        System.out.printf("Gesamtzeit %.0f s%n", (System.nanoTime() - t0) / 1e9);
+        return 0;
+    }
+}
