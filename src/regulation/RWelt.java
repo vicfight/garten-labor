@@ -21,6 +21,8 @@ public final class RWelt {
     public double ms, hs, ms2, hs2, sig;
     public boolean det, entkoppelt, slip;
     public Bed bed = Bed.R;
+    /** Nur Entwicklung: feste Schaerfegesundheit (NaN = aus). */
+    public double fix = Double.NaN;
     public double reward;
     /** Pflanze, der die (ausgefuehrte) Aktion galt (Giessen daneben), sonst -1. */
     public int zuwendung = -1;
@@ -48,7 +50,7 @@ public final class RWelt {
     static double clamp(double x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 
     /** Gesundheit, die die Schaerfe bestimmt. */
-    public double schaerfeGesundheit() { return (bed == Bed.R || bed == Bed.RS) && reg >= 0 && !entkoppelt ? h[reg] : hs; }
+    public double schaerfeGesundheit() { if (!Double.isNaN(fix)) return fix; return (bed == Bed.R || bed == Bed.RS) && reg >= 0 && !entkoppelt ? h[reg] : hs; }
 
     public boolean daneben(int i) { return Math.abs(ax - px[i]) + Math.abs(ay - py[i]) == 1; }
     public boolean fertig() { return t >= maxT; }
@@ -85,6 +87,17 @@ public final class RWelt {
         reward = r;
         t++;
         beobachtung();
+    }
+
+    public void beobachtungNeu() { beobachtung(); }
+
+    /** Symmetrieabbildung der 8 Spiegelungen/Drehungen. */
+    public static int[] sym(int s, int x, int y) {
+        int n = RK.N - 1;
+        if ((s & 4) != 0) { int tmp = x; x = y; y = tmp; }
+        if ((s & 1) != 0) x = n - x;
+        if ((s & 2) != 0) y = n - y;
+        return new int[]{x, y};
     }
 
     void beobachtung() {
