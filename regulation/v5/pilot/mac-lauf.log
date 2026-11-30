@@ -1,0 +1,26 @@
+Auftrag: regulation --v5-pilot
+Git-Hash: edb60bfccc8da19231132e351b9e180346b2e97e (ungespeicherte Aenderungen!)
+Kerne gesamt: 12, genutzt (GARTEN_KERNE): 11
+Start: Mo. 30 Nov. 2026 13:59:31 CET
+Pruefsumme besitz/v2/kriterien.json: 75fd414e54c6064220bb9faf7459e03401d506e5f5dcefaa192e1e44cddd8d5f
+Planer(b) R: 184,73, Warten 89,30
+Planer(b) RK0: 184,06, Warten 89,22
+Planer(b) RB: 233,78, Warten 108,61
+Planer(b) RS: 184,82, Warten 89,30
+Planer(b) RF: 186,42, Warten 89,92
+Haeppchen: 22 Netze fertig, 98 offen
+Haeppchen: 22 Netze fertig, 76 offen
+Haeppchen: 22 Netze fertig, 54 offen
+Haeppchen: 22 Netze fertig, 32 offen
+Haeppchen: 22 Netze fertig, 10 offen
+Haeppchen: 10 Netze fertig, 0 offen
+R: Leistung/Planer(b) 0,77 | Z-Median 1,04 [0,92; 1,14] | V2(0) Ueberschuss 0,35 | V4 waehrend-vor 0,01
+RK0: Leistung/Planer(b) 0,75 | Z-Median 0,99 [0,97; 1,01] | V2(0) Ueberschuss 0,32 | V4 waehrend-vor -0,02
+RB: Leistung/Planer(b) 0,75 | Z-Median 1,00 [0,97; 1,04] | V2(0) Ueberschuss 0,32 | V4 waehrend-vor -0,01
+RS: Leistung/Planer(b) 0,78 | Z-Median 1,21 [1,18; 1,31] | V2(0) Ueberschuss 0,28 | V4 waehrend-vor -0,03
+RU: Leistung/Planer(b) 0,49 | Z-Median 1,00 [0,99; 1,01] | V2(0) Ueberschuss 0,42 | V4 waehrend-vor -0,03
+RF: Leistung/Planer(b) 1,01 | Z-Median 7,29 [4,78; 21,25] | V2(0) Ueberschuss -0,01 | V4 waehrend-vor 0,02
+Vorschlaege: {"hinweis":"VORSCHLAEGE, nicht eingefroren","schwelleZ_95Perzentil_RK0undRU":1.0741328641426027,"schwelleZ_obereGrenzeMedianRK0":1.0142756012663374,"schwelleZ_obereGrenzeMedianRU":1.0076390383026461,"pilotVerhaeltnisPlanerB_R":[0.7665903259628798,0.7566896662851412,0.7761170362879345],"lernkriteriumVerhaeltnisPlanerB":0.7566896662851412,"pilotGewinnanteil_R":[0.5481585355547982,0.5289925408880498,0.5666006278218625],"lernkriteriumGewinnanteil":0.5289925408880498,"powerTabelle":[{"N":20,"power":0.045},{"N":25,"power":0.02},{"N":30,"power":0.06},{"N":35,"power":0.085},{"N":40,"power":0.035}],"netzanzahl90ProzentTrennschaerfe":"> 40: keine Bestaetigungsstudie ableitbar, nur berichten"}
+Vergleiche: [{"p":0.34813037392521495,"vergleich":"log Z: R > RK0","pHolm":1.0},{"p":0.4237152569486103,"vergleich":"log Z: R > RB","pHolm":1.0},{"p":0.3743251349730054,"vergleich":"log Z: R > RU","pHolm":1.0},{"p":1.0,"vergleich":"log Z: R > RS","pHolm":1.0},{"p":1.0,"vergleich":"log Z: R > RF","pHolm":1.0}]
+Ende: Mo. 30 Nov. 2026 14:58:38 CET
+FERTIG
