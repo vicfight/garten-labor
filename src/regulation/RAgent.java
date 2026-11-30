@@ -11,7 +11,9 @@ import util.Rng;
 public final class RAgent {
     public static final class Lern {
         public int hidden = 48, episoden = 8000, acBatch = 16, vwBatch = 16, vwJeTakt = 2, puffer = 20000, vwAnlauf = 256;
-        public double rSkala = 0.3, lrPol = 0.0003, lrVw = 0.02, gamma = 0.97, entropie = 0.01, normPol = 1.0, normVw = 1.0, vwSkala = 5.0, slipSkala = 2.0;
+        public double rSkala = 0.3, lrPol = 0.0003, lrVw = 0.02, gamma = 0.97, entropie = 0.01, normPol = 1.0, normVw = 1.0, vwSkala = 5.0, slipSkala = 2.0, festAnteil = 0.3;
+        /** Lehrplan (Version 3): erste festAnteil der Episoden mit festen Rollen, danach geloste; abschaltbar. */
+        public boolean lehrplan = false;
     }
 
     public static final class Puffer {

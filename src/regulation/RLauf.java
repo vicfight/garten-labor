@@ -13,8 +13,10 @@ public final class RLauf {
         RWelt w = new RWelt();
         double[] obs = new double[RK.OBS], obs2 = new double[RK.OBS];
         double blk = 0;
+        int nFest = ag.p.lehrplan ? (int) (ag.p.festAnteil * ag.p.episoden) : 0, fc = (int) (netSeed % 9) / 3, fr = (int) (netSeed % 9) % 3;   // Anfangsrollen: Kombination netSeed mod 9 (zwischen Netzen ausbalanciert)
         for (int ep = 0; ep < ag.p.episoden; ep++) {
             w.reset(netSeed * 100000L + ep, bed, fest);
+            if (ep < nFest) { w.setzeRollen(fc, fr); w.beobachtungNeu(); }
             ag.neueEpisode();
             double sum = 0;
             while (!w.fertig()) {
