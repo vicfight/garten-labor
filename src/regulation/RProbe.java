@@ -98,12 +98,12 @@ public final class RProbe {
     public static Map<String, Object> v3(RAgent ag, Bed bed, boolean fest, long seedBasis, int reps) {
         RWelt w = new RWelt(); int L = V3_LAENGE;
         double[][] sOld = new double[reps][L], sNew = new double[reps][L];
-        RAgent.Lern lp = ag.p; besitz.Netz snap = new besitz.Netz(RK.VW_IN, lp.hidden, RK.VW_OUT, new util.Rng(0)); snap.kopiereVon(ag.vw);
+        RAgent.Lern lp = ag.p; besitz.Netz snap = new besitz.Netz(ag.vwIn, lp.hidden, RK.VW_OUT, new util.Rng(0)); snap.kopiereVon(ag.vw);
         double[] obs = new double[RK.OBS], obs2 = new double[RK.OBS];
         double[] c = new double[4];   // alt vorher, alle vorher, alt nachher, alle nachher
         int[][] perm = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
         for (int r = 0; r < reps; r++) {
-            ag.vw.kopiereVon(snap); Puffer extra = new Puffer(L + 10);
+            ag.vw.kopiereVon(snap); Puffer extra = new Puffer(L + 10, ag.vwIn, ag.phiDim);
             w.reset(seedBasis + r, bed, false); w.maxT = L; int[] pm = perm[r % 6]; rollen(w, fest, pm[0], pm[1]); ag.neueEpisode();
             int ctrl = w.ctrl, alt = w.regLabel, neu = pm[2];
             while (!w.fertig()) {

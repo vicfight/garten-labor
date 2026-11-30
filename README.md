@@ -124,3 +124,9 @@ Vorschläge (nicht eingefroren): Z-Schwelle = 1,06 (obere 95-%-Grenze RK0/RU); L
 4. Doppelklick auf `mac/lauf.command`. Das Skript nutzt alle Kerne außer einem, hält den Mac wach und rechnet in kleinen Häppchen, bis nichts mehr offen ist. Wird der Lauf unterbrochen (Neustart, Fenster zu), einfach noch einmal doppelklicken: Fertige Netze werden übersprungen.
 5. Am Ende steht „FERTIG“ im Fenster. Alles Wichtige (Git-Stand, Kernzahl, Start und Ende, Prüfsumme der Kriterien) steht zusätzlich in `mac/log/`.
 6. Ergebnisse liegen in den Ordnern `besitz/` bzw. `regulation/`; bitte alles per Git zurückspielen. Die Kernzahl ändert die Ergebnisse nicht (Test: gleiche Seeds mit 1 und 3 Kernen sind bitgleich).
+
+### Regulationsprobe Versuch 3 und 4
+
+**Versuch 3** (`regulation/v3/`): gescheitert am Lerntor. Lehrplan (30 % feste, 70 % geloste Rollen), Gewinnanteil als Lernmaß, 20000 Episoden, Seeds 4020–4023: Variante A Median 0,114, Variante B −0,015 (Tor ≥ 0,30).
+
+**Versuch 4** (`regulation/v4/`): Eingang statt rohem 48-Takte-Fenster aus allgemeinen Gedächtnisspuren (je Merkmal und eigener Aktion drei exponentielle Mittelwerte mit Zeitkonstanten 4, 16, 48 Takte, vorab fest, plus die letzten 4 Takte roh; `util/Spuren.java`, in `RAgent` per `Lern.spuren` schaltbar). Machbarkeitstest mit exakt diesen Eingangsdaten (Algorithmus kennt die Weltregeln, sieht nur Spuren und 4 Rohtakte): Regelagent Kontrollpflanze 87,7 %, Regulationspflanze 90,8 %; Hürde 90 % für beide verfehlt, **gescheitert am Machbarkeitstest, kein Training** (`regulation/v4/machbarkeit.json`). Eine erste Fassung des Algorithmus (Kontrolle 77,7 %) hatte untere Feuchtegrenzen nicht berücksichtigt; verbessert wurde nur der Algorithmus, nie die Weltkonstanten.
