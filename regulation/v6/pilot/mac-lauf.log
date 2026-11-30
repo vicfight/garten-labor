@@ -1,0 +1,28 @@
+Auftrag: regulation --v6-pilot
+Git-Hash: edb60bfccc8da19231132e351b9e180346b2e97e (ungespeicherte Aenderungen!)
+Kerne gesamt: 12, genutzt (GARTEN_KERNE): 11
+Start: Mo. 30 Nov. 2026 16:03:58 CET
+Pruefsumme besitz/v2/kriterien.json: 75fd414e54c6064220bb9faf7459e03401d506e5f5dcefaa192e1e44cddd8d5f
+Haeppchen: 22 Netze fertig, 158 offen
+Haeppchen: 22 Netze fertig, 136 offen
+Haeppchen: 22 Netze fertig, 114 offen
+Haeppchen: 22 Netze fertig, 92 offen
+Haeppchen: 22 Netze fertig, 70 offen
+Haeppchen: 22 Netze fertig, 48 offen
+Haeppchen: 22 Netze fertig, 26 offen
+Haeppchen: 22 Netze fertig, 4 offen
+Haeppchen: 4 Netze fertig, 0 offen
+RW: Gewinnanteil 0,57 | Z-Median 1,15 [1,07; 1,26] | S_reg 0,0552 [0,0465; 0,0687] S_andere 0,0484 [0,0426; 0,0605] | V2(0) Ueberschuss 0,37 | V4 waehrend-vor 0,00 | Vorhersagefehler Gesundheit 0,784
+RZ: Gewinnanteil 0,58 | Z-Median 1,21 [1,13; 1,24] | S_reg 0,0768 [0,0656; 0,0864] S_andere 0,0631 [0,0595; 0,0702] | V2(0) Ueberschuss 0,29 | V4 waehrend-vor -0,04 | Vorhersagefehler Gesundheit 0,789
+RN: Gewinnanteil 0,55 | Z-Median 1,19 [1,15; 1,24] | S_reg 0,0870 [0,0700; 0,0952] S_andere 0,0701 [0,0572; 0,0833] | V2(0) Ueberschuss 0,36 | V4 waehrend-vor -0,04 | Vorhersagefehler Gesundheit 0,795
+RT: Gewinnanteil 0,52 | Z-Median 0,99 [0,97; 1,02] | S_reg 0,0247 [0,0222; 0,0257] S_andere 0,0249 [0,0226; 0,0264] | V2(0) Ueberschuss 0,30 | V4 waehrend-vor -0,03 | Vorhersagefehler Gesundheit 0,761
+RA: Gewinnanteil 0,58 | Z-Median 0,98 [0,96; 1,02] | S_reg 0,0407 [0,0307; 0,0508] S_andere 0,0431 [0,0316; 0,0511] | V2(0) Ueberschuss 0,29 | V4 waehrend-vor -0,03 | Vorhersagefehler Gesundheit 0,770
+RO: Gewinnanteil 0,53 | Z-Median 0,92 [0,87; 0,95] | S_reg 0,0214 [0,0174; 0,0291] S_andere 0,0252 [0,0178; 0,0325] | V2(0) Ueberschuss 0,40 | V4 waehrend-vor 0,02 | Vorhersagefehler Gesundheit 0,766
+RK0: Gewinnanteil 0,55 | Z-Median 0,98 [0,97; 1,01] | S_reg 0,0217 [0,0182; 0,0277] S_andere 0,0222 [0,0184; 0,0284] | V2(0) Ueberschuss 0,31 | V4 waehrend-vor -0,02 | Vorhersagefehler Gesundheit 0,728
+RU: Gewinnanteil 0,02 | Z-Median 1,00 [0,99; 1,01] | S_reg 0,0137 [0,0088; 0,0182] S_andere 0,0137 [0,0090; 0,0180] | V2(0) Ueberschuss 0,43 | V4 waehrend-vor -0,02 | Vorhersagefehler Gesundheit 2,363
+RF: Gewinnanteil 1,03 | Z-Median 12,43 [7,85; 18,75] | S_reg 0,1482 [0,1338; 0,1777] S_andere 0,0111 [0,0073; 0,0175] | V2(0) Ueberschuss -0,01 | V4 waehrend-vor 0,01 | Vorhersagefehler Gesundheit 0,508
+VORSCHLAEGE, nicht eingefroren: {"hinweis":"VORSCHLAEGE, nicht eingefroren","nullschwelleZ_95Perzentil_RK0undRU":1.0444199491723307,"powerTabelleBootstrap":[{"N":20,"power_RZ>RW_p<0,0167":0.025,"power_RN>RW_p<0,0167":0.135,"power_RT>RK0_p<0,0167":0.035},{"N":30,"power_RZ>RW_p<0,0167":0.035,"power_RN>RW_p<0,0167":0.155,"power_RT>RK0_p<0,0167":0.025},{"N":40,"power_RZ>RW_p<0,0167":0.075,"power_RN>RW_p<0,0167":0.25,"power_RT>RK0_p<0,0167":0.04},{"N":50,"power_RZ>RW_p<0,0167":0.125,"power_RN>RW_p<0,0167":0.25,"power_RT>RK0_p<0,0167":0.05},{"N":60,"power_RZ>RW_p<0,0167":0.09,"power_RN>RW_p<0,0167":0.38,"power_RT>RK0_p<0,0167":0.05}]}
+Bestaetigend (Holm): [{"vergleich":"log Z: RZ > RW","p":0.3241351729654069,"pHolm":0.6482703459308138},{"vergleich":"log Z: RN > RW","p":0.14597080583883223,"pHolm":0.4379124175164967},{"vergleich":"log Z: RT > RK0","p":0.3643271345730854,"pHolm":0.6482703459308138}]
+Explorativ (Holm): [{"vergleich":"log Z: RA > RW","p":1.0,"pHolm":1.0},{"vergleich":"log Z: RO > RW","p":1.0,"pHolm":1.0},{"vergleich":"log Z: RZ > RK0","p":1.999600079984003E-4,"pHolm":7.998400319936012E-4},{"vergleich":"log Z: RN > RK0","p":1.999600079984003E-4,"pHolm":7.998400319936012E-4}]
+Ende: Mo. 30 Nov. 2026 17:32:59 CET
+FERTIG
