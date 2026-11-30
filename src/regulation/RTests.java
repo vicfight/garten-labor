@@ -4,6 +4,7 @@ import regulation.RWelt.Bed;
 import util.Rng;
 
 import java.util.Arrays;
+import java.util.Map;
 import java.util.function.BiConsumer;
 
 public final class RTests {
@@ -263,5 +264,28 @@ public final class RTests {
             if (t < n) ag.beobachteTakt(phi, t % RK.AKT, 0, obs[t + 1], false, dH, false, false, false, null);
         }
         return r;
+    }
+
+    /** Regulation-G Aufgabe 4: Training (kurz) und Gleichheit der Kapazitaetskontrolle mit RAgent bei gleichem hidden. */
+    public static void g4(BiConsumer<Boolean, String> check) {
+        int npl = RK.NPL; String alt = System.getProperty("garten.eps");
+        System.setProperty("garten.eps", "50");
+        try {
+            for (String arch : new String[]{"G", "K"}) {
+                Map<String, Object> m = RPilotG.netz(arch, "RW", 7000);
+                double[] v1 = (double[]) m.get("v1"); boolean fin = true;
+                for (String k : new String[]{"belohnung", "vwFehlerGesundheit", "vwFehlerAbrutsch", "gewinnanteilB", "verhaeltnisPlanerB", "sek"}) fin &= Double.isFinite(((Number) m.get(k)).doubleValue());
+                for (double v : v1) fin &= Double.isFinite(v);
+                if (arch.equals("G")) { fin &= Double.isFinite(((Number) m.get("z_gesperrt")).doubleValue()) && Double.isFinite(((Number) m.get("gewinnanteil_gesperrt")).doubleValue()); }
+                check.accept(fin, "RPilotG: garten.eps=50, Netz " + arch + " RW laeuft durch, Kennzahlen endlich");
+            }
+        } finally { if (alt == null) System.clearProperty("garten.eps"); else System.setProperty("garten.eps", alt); }
+        // K mit hidden 48 ist bitgleich zu RAgent (gleiche Logik, gleiche Zufallsfolge)
+        RK.NPL = 2; RAgent.Lern l = gLern(); l.episoden = 200;
+        RAgent ra = new RAgent(4100, l); RAgentG kg = new RAgentG(4100, l, false, 48);
+        double[] k1 = new double[2], k2 = new double[2];
+        RLauf.trainiere(ra, Bed.R, false, 4100, k1, null); RLaufG.trainiere(kg, Bed.R, false, 4100, k2, null);
+        check.accept(Arrays.equals(k1, k2) && Arrays.equals(RLauf.bewerte(ra, Bed.R, false, 5000, 3), RLaufG.bewerte(kg, Bed.R, false, 5000, 3)), "RAgentG ohne Gedaechtnis (hidden 48) ist bitgleich zu RAgent");
+        RK.NPL = npl;
     }
 }

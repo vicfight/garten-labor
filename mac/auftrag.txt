@@ -1,1 +1,1 @@
-regulation --v6-pilot
+regulation --g-lerntor
