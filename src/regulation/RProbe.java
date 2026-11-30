@@ -75,7 +75,7 @@ public final class RProbe {
         for (int i = 0; i < n; i++) {
             int[] s = szene(w, modus, i, seedBasis + i, bed);
             if (ag != null) ag.neueEpisode();
-            RPlaner pl = ag == null ? new RPlaner(w, seedBasis + i, bed == Bed.R || bed == Bed.RS, bed == Bed.R, bed == Bed.RK0 ? 0 : bonus) : null;
+            RPlaner pl = ag == null ? RPlaner.fuer(w, seedBasis + i, bed, bonus) : null;
             int ziel = -1;
             while (!w.fertig() && ziel < 0) {
                 if (w.t == SZ_WARM) {

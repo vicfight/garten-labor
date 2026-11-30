@@ -82,6 +82,31 @@ public final class RTests {
         check.accept(alle, "Regulation: Rollen unabhaengig gelost, alle neun Kombinationen vertreten");
         RWelt fw = new RWelt(); fw.reset(5, Bed.R, true);
         check.accept(fw.ctrl == 0 && fw.reg == 0, "Regulation: RF legt die Rollen fest");
+        v6(check);
+    }
+
+    /** Versuch 6: RN/RT/RA/RO; v5-Bedingungen unveraendert (Bitgleichheit zusaetzlich ueber ./run.sh repro). */
+    static void v6(BiConsumer<Boolean, String> check) {
+        int npl = RK.NPL; RK.NPL = 2;
+        // RN: Signal konstant, Schaerfewirkung wie R (Abrutschrate folgt der Regulationspflanze)
+        RWelt n = new RWelt(); double smin = 9, smax = -9; int sl = 0, cnt = 0;
+        for (int e = 0; e < 100; e++) { n.reset(3000 + e, Bed.RN, false); n.setzeRollen(0, 1); for (int t = 0; t < 30; t++) { n.h[1] = 0.1; n.m[1] = 0.1; n.hs = 0.9; n.schritt(RK.WARTEN); smin = Math.min(smin, n.sig); smax = Math.max(smax, n.sig); if (n.slip) sl++; cnt++; } }
+        check.accept(smin == smax && smin == RWelt.SIG_KONST && Math.abs(sl / (double) cnt - RK.PMAX * 0.9) < 0.03, "Regulation v6: RN Signal konstant, Abrutschrate folgt weiter der Regulationspflanze");
+        // RT: echte Schaerfe unabhaengig von den Pflanzen (latent), Signal folgt der Kopplungspflanze
+        double[] sg = new double[2], rate = new double[2]; RWelt t = new RWelt(); int c2 = 0;
+        for (int e = 0; e < 100; e++) { t.reset(4000 + e, Bed.RT, false); t.setzeRollen(0, 1); for (int k = 0; k < 30; k++) { t.h[1] = 0.1; t.m[1] = 0.1; t.hs = 0.9; t.schritt(RK.WARTEN); sg[0] += t.sig; if (t.slip) rate[0]++; c2++; } }
+        for (int e = 0; e < 100; e++) { t.reset(4000 + e, Bed.RT, false); t.setzeRollen(0, 1); for (int k = 0; k < 30; k++) { t.h[1] = 0.9; t.m[1] = 0.9; t.hs = 0.9; t.schritt(RK.WARTEN); sg[1] += t.sig; if (t.slip) rate[1]++; } }
+        check.accept(Math.abs(sg[0] / c2 - 0.9) < 0.05 && Math.abs(sg[1] / c2 - 0.1) < 0.05 && Math.abs(rate[0] - rate[1]) / c2 < 0.02 && Math.abs(rate[0] / c2 - RK.PMAX * 0.1) < 0.02, "Regulation v6: RT echte Schaerfe unabhaengig von Pflanzen, Signal folgt der Kopplungspflanze");
+        // RA: nur Abrutscher an Pflanze; RO: nur Rauschen an Pflanze
+        double[] ra = new double[2], rs = new double[2]; Bed[] bb = {Bed.RA, Bed.RO};
+        for (int b = 0; b < 2; b++) { RWelt x = new RWelt(); int sl2 = 0, m = 0; double sq = 0;
+            for (int e = 0; e < 200; e++) { x.reset(5000 + e, bb[b], false); x.setzeRollen(1, 1); for (int k = 0; k < 30; k++) { x.h[1] = 0.1; x.m[1] = 0.1; x.hs = 0.9; x.schritt(RK.WARTEN); if (x.slip) sl2++; sq += StrictMath.pow(x.ho[0] - x.h[0], 2); m++; } }
+            ra[b] = sl2 / (double) m; rs[b] = Math.sqrt(sq / m); }
+        check.accept(Math.abs(ra[0] - RK.PMAX * 0.9) < 0.03 && Math.abs(ra[1] - RK.PMAX * 0.1) < 0.02 && rs[1] > 2.5 * rs[0], "Regulation v6: RA nur Abrutscher, RO nur Beobachtungsrauschen an der Pflanze");
+        // v5-Bedingungen unveraendert: R-Signal = 1 - h[reg], RS unabhaengig, Abrutsch/Rauschen von schaerfeGesundheit
+        RWelt r5 = new RWelt(); r5.reset(77, Bed.R, false); r5.hs = 0.2;
+        check.accept(r5.slipGesundheit() == r5.schaerfeGesundheit() && r5.rauschGesundheit() == r5.schaerfeGesundheit() && r5.schaerfeGesundheit() == r5.h[r5.reg], "Regulation v6: v5-Bedingung R unveraendert (Schaerfe an Regulationspflanze)");
+        RK.NPL = npl;
     }
 
     static double[] mini(long seed) {

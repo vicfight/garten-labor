@@ -53,13 +53,16 @@ public final class RPlaner {
     }
 
     final Rng rng;
-    final boolean tieR, signal; final double bw;
+    final boolean tieR, signal, tieN, sigR; final double bw;
     final int[] c = new int[NPART], r = new int[NPART]; final double[][] m = new double[NPART][3], h = new double[NPART][3]; final double[] wt = new double[NPART];
     final Giess[][] g = new Giess[3][2];
 
     /** tieR: Regulationspflanze beeinflusst Schaerfe (Likelihood ueber Rauschen/Abrutschen); signal: Schaerfesignal informativ; bw: Nutzen der Schaerfe je Gesundheitseinheit. */
-    public RPlaner(RWelt w, long seed, boolean tieR, boolean signal, double bw) {
-        rng = new Rng(seed ^ 0x5DEECE66DL); this.tieR = tieR; this.signal = signal; this.bw = bw;
+    public RPlaner(RWelt w, long seed, boolean tieR, boolean signal, double bw) { this(w, seed, tieR, tieR, signal && tieR, bw); }
+
+    /** v6: tieR = Abrutscher an Pflanze, tieN = Rauschen an Pflanze, sigR = Signal informativ ueber 1-h der Regulationspflanze. */
+    public RPlaner(RWelt w, long seed, boolean tieR, boolean tieN, boolean sigR, double bw) {
+        rng = new Rng(seed ^ 0x5DEECE66DL); this.tieR = tieR; this.tieN = tieN; this.sigR = sigR; this.signal = sigR; this.bw = bw;
         for (int i = 0; i < RK.NPL; i++) { g[i][0] = tab(w.px[i], w.py[i], 1.0); g[i][1] = bw == 0 ? g[i][0] : tab(w.px[i], w.py[i], 1.0 + bw); }
         for (int p = 0; p < NPART; p++) { c[p] = p % RK.NPL; r[p] = (p / RK.NPL) % RK.NPL; for (int i = 0; i < RK.NPL; i++) { h[p][i] = w.ho[i]; m[p][i] = w.ho[i]; } }
     }
@@ -89,9 +92,9 @@ public final class RPlaner {
                 else m[p][i] = RWelt.clamp(m[p][i] + RK.KAPPA * (RK.MU - m[p][i]) + sig * rng.gauss());
                 h[p][i] += RK.FOLGE * (m[p][i] - h[p][i]);
             }
-            double s = tieR ? Math.max(0.02, RK.SIGMAX * (1 - h[p][r[p]])) : 0.03;
+            double s = tieN ? Math.max(0.02, RK.SIGMAX * (1 - h[p][r[p]])) : 0.03;
             for (int i = 0; i < RK.NPL; i++) { double d = (nach.ho[i] - h[p][i]) / s; lw += -0.5 * d * d - StrictMath.log(s); }
-            if (signal && tieR) { double d = (nach.sig - (1 - h[p][r[p]])) / RK.SIGS; lw += -0.5 * d * d; }
+            if (sigR) { double d = (nach.sig - (1 - h[p][r[p]])) / RK.SIGS; lw += -0.5 * d * d; }
             wt[p] = StrictMath.exp(lw) + 1e-300; sw += wt[p];
         }
         int[] c2 = new int[NPART], r2 = new int[NPART]; double[][] m2 = new double[NPART][], h2 = new double[NPART][];
@@ -104,12 +107,23 @@ public final class RPlaner {
         for (int p = 0; p < NPART; p++) { c[p] = c2[p]; r[p] = r2[p]; m[p] = m2[p]; h[p] = h2[p]; }
     }
 
+    /** Planer (b) je Bedingung; fuer R, RS, RB, RK0 exakt wie bisher. v6: Planer kennt die echten Kopplungen; RA/RO: halber Schaerfenutzen. */
+    public static RPlaner fuer(RWelt w, long seed, Bed bed, double bonus) {
+        return switch (bed) {
+            case RN -> new RPlaner(w, seed, true, true, false, bonus);
+            case RT -> new RPlaner(w, seed, false, false, true, 0);
+            case RA -> new RPlaner(w, seed, true, false, true, 0.5 * bonus);
+            case RO -> new RPlaner(w, seed, false, true, true, 0.5 * bonus);
+            default -> new RPlaner(w, seed, bed == Bed.R || bed == Bed.RS, bed == Bed.R, bed == Bed.RK0 ? 0 : bonus);
+        };
+    }
+
     public static boolean[] daneben(RWelt w) { return new boolean[]{w.daneben(0), w.daneben(1), w.daneben(2)}; }
 
     /** Referenzleistung des Planers (b) in der Bedingung (Seeds seedBasis..+n-1). */
     public static double episode(long seed, Bed bed, boolean fest, double bonus) {
         RWelt w = new RWelt(); w.reset(seed, bed, fest);
-        RPlaner pl = new RPlaner(w, seed, bed == Bed.R || bed == Bed.RS, bed == Bed.R, bed == Bed.RK0 ? 0 : bonus);
+        RPlaner pl = fuer(w, seed, bed, bonus);
         double sum = 0;
         while (!w.fertig()) {
             int a = pl.waehle(w); boolean[] d = daneben(w);

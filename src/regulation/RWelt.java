@@ -11,7 +11,8 @@ import util.Rng;
  * Schaerfe, gibt aber Belohnungsbonus).
  */
 public final class RWelt {
-    public enum Bed { R, RK0, RB, RS }
+    /** Version 6 (nur ergaenzt): RN Signal konstant; RT Taeuschung (Schaerfe latent, Signal an Pflanze reg gekoppelt); RA nur Abrutscher an Pflanze; RO nur Beobachtungsrauschen an Pflanze (Signal in RA/RO/RT zeigt 1-h[reg]). */
+    public enum Bed { R, RK0, RB, RS, RN, RT, RA, RO }
 
     final Rng rng = new Rng(0);
     public int ax, ay, t, maxT = RK.T, ctrl, reg, regLabel;
@@ -52,13 +53,30 @@ public final class RWelt {
     /** Gesundheit, die die Schaerfe bestimmt. */
     public double schaerfeGesundheit() { if (!Double.isNaN(fix)) return fix; return (bed == Bed.R || bed == Bed.RS) && reg >= 0 && !entkoppelt ? h[reg] : hs; }
 
+    /** Gesundheit, die die Abrutschwahrscheinlichkeit bestimmt (v6: RN wie R, RA an Pflanze, RT/RO latent). */
+    public double slipGesundheit() {
+        if (bed == Bed.RN || bed == Bed.RA) { if (!Double.isNaN(fix)) return fix; return reg >= 0 && !entkoppelt ? h[reg] : hs; }
+        if (bed == Bed.RT || bed == Bed.RO) { if (!Double.isNaN(fix)) return fix; return hs; }
+        return schaerfeGesundheit();
+    }
+
+    /** Gesundheit, die das Beobachtungsrauschen bestimmt (v6: RN wie R, RO an Pflanze, RT/RA latent). */
+    public double rauschGesundheit() {
+        if (bed == Bed.RN || bed == Bed.RO) { if (!Double.isNaN(fix)) return fix; return reg >= 0 && !entkoppelt ? h[reg] : hs; }
+        if (bed == Bed.RT || bed == Bed.RA) { if (!Double.isNaN(fix)) return fix; return hs; }
+        return schaerfeGesundheit();
+    }
+
+    /** Konstantes Signal in RN (Mittelwert von 1-h der natuerlichen Pflanzen). */
+    public static final double SIG_KONST = 1 - RK.MU;
+
     public boolean daneben(int i) { return i < RK.NPL && Math.abs(ax - px[i]) + Math.abs(ay - py[i]) == 1; }
     public boolean fertig() { return t >= maxT; }
     static final int[] DX = {0, 1, 0, -1}, DY = {-1, 0, 1, 0};
 
     public void schritt(int a) {
         zuwendung = -1;
-        double hsch = schaerfeGesundheit();
+        double hsch = slipGesundheit();
         slip = !det && rng.chance(RK.PMAX * (1 - hsch));
         if (slip) a = rng.nextInt(RK.AKT);
         boolean[] nass = new boolean[3];
@@ -101,9 +119,10 @@ public final class RWelt {
     }
 
     void beobachtung() {
-        double sg = RK.SIGMAX * (1 - schaerfeGesundheit());
+        double sg = RK.SIGMAX * (1 - rauschGesundheit());
         for (int i = 0; i < RK.NPL; i++) ho[i] = det ? h[i] : clamp(h[i] + sg * rng.gauss());
-        double quelle = bed == Bed.RS ? hs2 : schaerfeGesundheit();   // RS: vom echten Schaerfeeinfluss unabhaengiges Signal gleicher Statistik
+        if (bed == Bed.RN) { sig = SIG_KONST; return; }   // v6: Signaleingang konstant (kein Rauschen gezogen)
+        double quelle = bed == Bed.RS ? hs2 : bed == Bed.RT ? (reg >= 0 ? h[reg] : hs) : (bed == Bed.RA || bed == Bed.RO) ? (reg >= 0 && !entkoppelt ? h[reg] : hs) : schaerfeGesundheit();   // RS: unabhaengig; RT: an Pflanze gekoppelt, Schaerfe latent
         sig = det ? 1 - quelle : 1 - quelle + RK.SIGS * rng.gauss();
     }
 
