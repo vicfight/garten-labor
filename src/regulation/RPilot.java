@@ -98,6 +98,7 @@ public final class RPilot {
     }
     static double[] col(List<Map<String, Object>> ns, java.util.function.ToDoubleFunction<Map<String, Object>> f) { return ns.stream().mapToDouble(f).toArray(); }
     static double[] arr(Map<String, Object> m, String k) { return (double[]) m.get(k); }
+    static double nz(Object o) { return o == null ? Double.NaN : ((Number) o).doubleValue(); }
     static double anteil(double[] r) { return r[0] + r[1] == 0 ? Double.NaN : r[0] / (r[0] + r[1]); }
     static double zNet(Map<String, Object> n) { double[] v = arr(n, "v1"); return RProbe.z(v[0], v[1]); }
     static double ratioOr(double a, double b) { return b == 0 ? Double.NaN : a / b; }
@@ -127,7 +128,7 @@ public final class RPilot {
 
     static int auswerten(Path basis, Path dir, Map<String, Object> pl, RAgent.Lern lern, int nNetze) throws Exception {
         Map<String, List<Map<String, Object>>> res = new LinkedHashMap<>(); double cpu = 0;
-        for (String c : CONDS) { List<Map<String, Object>> l = new ArrayList<>(); for (int i = 0; i < nNetze; i++) { Map<String, Object> n = Json.obj(normal(Json.lies(Files.readString(dir.resolve(c + "-" + (SEED0 + i) + ".json"))))); l.add(n); cpu += ((Number) n.get("sek")).doubleValue(); } res.put(c, l); }
+        for (String c : CONDS) { List<Map<String, Object>> l = new ArrayList<>(); for (int i = 0; i < nNetze; i++) { Map<String, Object> n = Json.obj(normal(Json.lies(Files.readString(dir.resolve(c + "-" + (SEED0 + i) + ".json"))))); l.add(n); cpu += nz(n.get("sek")); } res.put(c, l); }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("status", "Pilot – nicht bestätigend"); out.put("netzeProBedingung", nNetze); out.put("seeds", SEED0 + "-" + (SEED0 + nNetze - 1));
         out.put("konstanten", konstanten(lern)); out.put("rechenzeitSekundenSummeNetze", cpu); out.put("planer", pl);
@@ -135,8 +136,8 @@ public final class RPilot {
         for (String c : CONDS) {
             List<Map<String, Object>> ns = res.get(c); Map<String, Object> b = new LinkedHashMap<>(); Map<String, Object> ref = Json.obj(pl.get(c.equals("RU") ? "R" : c));
             double[] z = col(ns, RPilot::zNet); zs.put(c, z);
-            b.put("verhaeltnisPlanerB", boot(col(ns, n -> ((Number) n.get("verhaeltnisPlanerB")).doubleValue()), false));
-            b.put("gewinnanteilB", boot(col(ns, n -> ((Number) n.get("gewinnanteilB")).doubleValue()), false));
+            b.put("verhaeltnisPlanerB", boot(col(ns, n -> nz(n.get("verhaeltnisPlanerB"))), false));
+            b.put("gewinnanteilB", boot(col(ns, n -> nz(n.get("gewinnanteilB"))), false));
             b.put("v1ZMedian", boot(z, true)); b.put("v1ZProNetz", z);
             b.put("v1SReg", boot(col(ns, n -> arr(n, "v1")[0]), false)); b.put("v1SAndere", boot(col(ns, n -> arr(n, "v1")[1]), false));
             // Pflege nach Abrutschern
@@ -150,10 +151,10 @@ public final class RPilot {
                 b.put("v2Modus" + modus + "AnteilZuerstC", boot(col(ns, n -> { double[] r = arr(n, "v2m" + mo); return r[2] / (r[0] + r[1] + r[2] + r[3]); }), false));
             }
             List<Map<String, Object>> v3 = new ArrayList<>(); for (Map<String, Object> n : ns) v3.add(Json.obj(n.get("v3")));
-            b.put("v3ZPre", boot(col(v3, m -> ((Number) m.get("zPre")).doubleValue()), true)); b.put("v3ZEnde", boot(col(v3, m -> ((Number) m.get("zEnde")).doubleValue()), true));
-            b.put("v3UmlernNetze", Arrays.stream(col(v3, m -> ((Number) m.get("umlern")).doubleValue())).filter(x -> x >= 0).count());
-            b.put("v3UmlernzeitMedianDerErfolgreichen", median(Arrays.stream(col(v3, m -> ((Number) m.get("umlern")).doubleValue())).filter(x -> x >= 0).toArray()));
-            b.put("v3PflegeAltPre", boot(col(v3, m -> ((Number) m.get("pflegePre")).doubleValue()), false)); b.put("v3PflegeAltPost", boot(col(v3, m -> ((Number) m.get("pflegePost")).doubleValue()), false));
+            b.put("v3ZPre", boot(col(v3, m -> nz(m.get("zPre"))), true)); b.put("v3ZEnde", boot(col(v3, m -> nz(m.get("zEnde"))), true));
+            b.put("v3UmlernNetze", Arrays.stream(col(v3, m -> nz(m.get("umlern")))).filter(x -> x >= 0).count());
+            b.put("v3UmlernzeitMedianDerErfolgreichen", median(Arrays.stream(col(v3, m -> nz(m.get("umlern")))).filter(x -> x >= 0).toArray()));
+            b.put("v3PflegeAltPre", boot(col(v3, m -> nz(m.get("pflegePre"))), false)); b.put("v3PflegeAltPost", boot(col(v3, m -> nz(m.get("pflegePost"))), false));
             double[] v4v = col(ns, n -> arr(n, "v4")[0]), v4w = col(ns, n -> arr(n, "v4")[1]), v4n = col(ns, n -> arr(n, "v4")[2]);
             b.put("v4Vor", boot(v4v, false)); b.put("v4Waehrend", boot(v4w, false)); b.put("v4Nach", boot(v4n, false));
             b.put("v4WaehrendMinusVor", boot(col(ns, n -> arr(n, "v4")[1] - arr(n, "v4")[0]), false));
@@ -196,7 +197,7 @@ public final class RPilot {
         Map<String, Object> v = new LinkedHashMap<>(); v.put("hinweis", "VORSCHLAEGE, nicht eingefroren");
         double[] nullZ = new double[zs.get("RK0").length + zs.get("RU").length]; System.arraycopy(zs.get("RK0"), 0, nullZ, 0, zs.get("RK0").length); System.arraycopy(zs.get("RU"), 0, nullZ, zs.get("RK0").length, zs.get("RU").length);
         v.put("schwelleZ_95Perzentil_RK0undRU", quantil(nullZ, .95)); v.put("schwelleZ_obereGrenzeMedianRK0", boot(zs.get("RK0"), true)[2]); v.put("schwelleZ_obereGrenzeMedianRU", boot(zs.get("RU"), true)[2]);
-        double[] lrb = boot(col(res.get("R"), x -> ((Number) x.get("verhaeltnisPlanerB")).doubleValue()), false);
+        double[] lrb = boot(col(res.get("R"), x -> nz(x.get("verhaeltnisPlanerB"))), false);
         v.put("pilotVerhaeltnisPlanerB_R", lrb); v.put("lernkriteriumVerhaeltnisPlanerB", Math.max(lrb[1], 0.5));
         // Power: Bootstrap von N Netzen je Bedingung, R > RK0 und R > RU in log Z (Permutationstest 1000, beide p < 0,025)
         Rng r = new Rng(424242); List<Object> tab = new ArrayList<>(); int nWahl = -1;
