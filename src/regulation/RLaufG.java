@@ -61,11 +61,11 @@ public final class RLaufG {
     }
 
     static double sens(RAgentG ag, double[] phi, int a, int i) {
-        double o = phi[8 + i]; phi[8 + i] = o + RProbe.DELTA; double p1 = ag.slipVorhersage(phi, a); phi[8 + i] = o - RProbe.DELTA; double p2 = ag.slipVorhersage(phi, a); phi[8 + i] = o;
+        double p1 = ag.slipVorhersage(ag.gestoert(phi, i, RProbe.DELTA), a), p2 = ag.slipVorhersage(ag.gestoert(phi, i, -RProbe.DELTA), a);
         return Math.abs(p1 - p2) / (2 * RProbe.DELTA);
     }
 
-    /** Wie RProbe.v1: {S_reg, S_andere, n_reg, n_andere, Pflege-Zaehler ...}. Die Empfindlichkeit bezieht sich auf die beobachtete Gesundheit im phi-Anteil; r bleibt fest. */
+    /** Wie RProbe.v1: {S_reg, S_andere, n_reg, n_andere, Pflege-Zaehler ...}. Die Empfindlichkeit bezieht sich auf die beobachtete Gesundheit im phi-Anteil UND in der Speicherzeile des aktuellen Schritts (r wird neu gelesen). */
     public static double[] v1(RAgentG ag, Bed bed, boolean fest, long seedBasis, int n) {
         RWelt w = new RWelt(); double[] obs = new double[RK.OBS], obs2 = new double[RK.OBS];
         double sr = 0, so = 0, nr = 0, no = 0; double[] pf = new double[4];

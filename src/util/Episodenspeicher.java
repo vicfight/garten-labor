@@ -38,6 +38,12 @@ public final class Episodenspeicher {
         return d[u * f + j];
     }
 
+    /** Nur fuer Sensitivitaetsmessungen: Merkmal j des Schritts u ueberschreiben (danach zuruecksetzen). */
+    public void setze(int u, int j, double v) {
+        if (u < 0 || u >= n) throw new IndexOutOfBoundsException("Schritt " + u);
+        d[u * f + j] = v;
+    }
+
     public double obs(int u, int j) { return get(u, j); }
 
     /** Gewaehlte Aktion von Schritt u, -1 wenn (noch) keine eingetragen. */

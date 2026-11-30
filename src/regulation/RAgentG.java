@@ -86,6 +86,18 @@ public final class RAgentG {
         return cache;
     }
 
+    /** Kopie von phi mit beobachteter Gesundheit der Pflanze i um delta verschoben; mit Gedaechtnis auch in der Speicherzeile des aktuellen Schritts, r wird neu gelesen (Zustand des Lesekopfs bleibt unberuehrt). */
+    public double[] gestoert(double[] phi, int i, double delta) {
+        double[] q = phi.clone(); q[8 + i] += delta;
+        if (!gedaechtnis || sperre) return q;
+        int u = speicher.laenge() - 1; double o = speicher.get(u, 8 + i);
+        speicher.setze(u, 8 + i, o + delta);
+        kopf.leseProbe(java.util.Arrays.copyOf(q, phiBasis), speicher, RK.T, rg);
+        speicher.setze(u, 8 + i, o);
+        System.arraycopy(rg, 0, q, phiBasis, D);
+        return q;
+    }
+
     public void strategie(double[] phi, double[] probs) {
         pol.vor(phi, oPol);
         double mx = Double.NEGATIVE_INFINITY;

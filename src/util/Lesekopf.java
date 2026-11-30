@@ -36,8 +36,14 @@ public final class Lesekopf {
     /** Schluessel k_u der letzten Lesung (Kopie). */
     public double[] schluessel(int u) { return java.util.Arrays.copyOfRange(zs[cur].k, u * d, (u + 1) * d); }
 
-    public void lies(double[] x, Episodenspeicher m, int T, double[] r) {
-        cur ^= 1; Z z = zs[cur]; int n = m.laenge(), f = m.f;
+    public void lies(double[] x, Episodenspeicher m, int T, double[] r) { cur ^= 1; lies(x, m, T, r, zs[cur]); }
+
+    private final Z probe = new Z();
+    /** Lesung ohne Aenderung des gemerkten Zustands (fuer Sensitivitaetsmessungen). */
+    public void leseProbe(double[] x, Episodenspeicher m, int T, double[] r) { if (probe.x == null) { probe.x = new double[qDim]; probe.q = new double[d]; } lies(x, m, T, r, probe); }
+
+    private void lies(double[] x, Episodenspeicher m, int T, double[] r, Z z) {
+        int n = m.laenge(), f = m.f;
         z.n = n; java.util.Arrays.fill(r, 0, d, 0);
         if (n == 0) return;
         z.platz(n, mDim, d); System.arraycopy(x, 0, z.x, 0, qDim);

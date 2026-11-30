@@ -126,11 +126,24 @@ public final class RPilotG {
         return auswerten(basis, dir, lern, nNetze);
     }
 
-    static double[] lg(double[] z) { return Arrays.stream(z).map(Math::log).toArray(); }
+    static double[] lg(double[] z) { return Arrays.stream(z).map(StrictMath::log).toArray(); }
     /** log Z_G - log Z_Basis je Netz (gleiche Seeds). */
     static double[] diff(double[] zG, double[] zB) { double[] d = new double[zG.length]; for (int i = 0; i < d.length; i++) d[i] = StrictMath.log(zG[i]) - StrictMath.log(zB[i]); return d; }
     /** Einseitiger Permutationstest der Wechselwirkung: (logZ_G - logZ_Basis) in Bedingung c groesser als in der Referenz. */
     static double interaktionP(double[] zGc, double[] zBc, double[] zGr, double[] zBr, util.Rng r, int nPerm) { return labor.Stats.permutationsP(diff(zGc, zBc), diff(zGr, zBr), r, nPerm); }
+
+    /** Gepaarter einseitiger Vorzeichen-Permutationstest (Mittel von e > 0), p = (Treffer+1)/(nPerm+1). */
+    static double gepaartP(double[] e, util.Rng r, int nPerm) {
+        double obs = 0; for (double v : e) obs += v;
+        int hit = 0;
+        for (int k = 0; k < nPerm; k++) { double s = 0; for (double v : e) s += r.nextInt(2) == 0 ? v : -v; if (s >= obs - 1e-12) hit++; }
+        return (hit + 1.0) / (nPerm + 1.0);
+    }
+    /** Gepaart ueber gleiche Seeds: e_i = d_c,i - d_ref,i mit d = logZ_G - logZ_Basis. */
+    static double interaktionGepaartP(double[] zGc, double[] zBc, double[] zGr, double[] zBr, util.Rng r, int nPerm) {
+        double[] a = diff(zGc, zBc), b = diff(zGr, zBr), e = new double[a.length]; for (int i = 0; i < e.length; i++) e[i] = a[i] - b[i];
+        return gepaartP(e, r, nPerm);
+    }
 
     static int auswerten(Path basis, Path dir, RAgent.Lern lern, int nNetze) throws Exception {
         Map<String, List<Map<String, Object>>> res = new LinkedHashMap<>(); double cpu = 0;
@@ -165,10 +178,12 @@ public final class RPilotG {
         util.Rng pr = new util.Rng(77);
         // Hauptpruefung: Wechselwirkung Gedaechtnis x Signal; Permutation + Holm
         String[] cs = {"RZ", "RN"}; double[] p = new double[2]; List<Object> haupt = new ArrayList<>();
-        for (int i = 0; i < 2; i++) p[i] = interaktionP(zs.get("G-" + cs[i]), zs.get("Basis-" + cs[i]), zs.get("G-RW"), zs.get("Basis-RW"), pr, 5000);
-        double[] h = RPilot.holm(p);
-        for (int i = 0; i < 2; i++) haupt.add(Map.of("vergleich", "(logZ_G - logZ_Basis): " + cs[i] + " > RW", "p", p[i], "pHolm", h[i]));
-        out.put("hauptpruefungWechselwirkung_VORSCHLAG", haupt);
+        double[] pu = new double[2];
+        for (int i = 0; i < 2; i++) { p[i] = interaktionGepaartP(zs.get("G-" + cs[i]), zs.get("Basis-" + cs[i]), zs.get("G-RW"), zs.get("Basis-RW"), pr, 5000); pu[i] = interaktionP(zs.get("G-" + cs[i]), zs.get("Basis-" + cs[i]), zs.get("G-RW"), zs.get("Basis-RW"), pr, 5000); }
+        double[] h = RPilot.holm(p), hu = RPilot.holm(pu); List<Object> ungepaart = new ArrayList<>();
+        for (int i = 0; i < 2; i++) { haupt.add(Map.of("vergleich", "gepaart (Vorzeichen-Permutation, gleiche Seeds) e = (logZ_G - logZ_Basis)_" + cs[i] + " - (...)_RW > 0", "p", p[i], "pHolm", h[i]));
+            ungepaart.add(Map.of("vergleich", "ungepaart (Neben): (logZ_G - logZ_Basis): " + cs[i] + " > RW", "p", pu[i], "pHolm", hu[i])); }
+        out.put("hauptpruefungWechselwirkung_VORSCHLAG", haupt); out.put("nebenausgabeWechselwirkungUngepaart", ungepaart);
         // Neben: logZ G > K je Bedingung
         double[] p2 = new double[BEDS4.length]; List<Object> neben = new ArrayList<>();
         for (int i = 0; i < p2.length; i++) p2[i] = labor.Stats.permutationsP(lg(zs.get("G-" + BEDS4[i])), lg(zs.get("K-" + BEDS4[i])), pr, 5000);
@@ -202,8 +217,8 @@ public final class RPilotG {
             Map<String, Object> m = new LinkedHashMap<>(); m.put("N", N);
             for (String c : new String[]{"RZ", "RN"}) {
                 double[] x = diff(zs.get("G-" + c), zs.get("Basis-" + c)), y = diff(zs.get("G-RW"), zs.get("Basis-RW")); int ok = 0, reps = 200;
-                for (int i = 0; i < reps; i++) if (labor.Stats.permutationsP(RPilot.zieh(x, N, r), RPilot.zieh(y, N, r), r, 1000) < 0.05 / 2) ok++;
-                m.put("power_Wechselwirkung_" + c + ">RW_p<0,025", ok / (double) reps);
+                for (int i = 0; i < reps; i++) { double[] e = new double[N]; for (int k = 0; k < N; k++) { int j = r.nextInt(x.length); e[k] = x[j] - y[j]; } if (gepaartP(e, r, 1000) < 0.05 / 2) ok++; }
+                m.put("power_gepaart_Wechselwirkung_" + c + ">RW_p<0,025", ok / (double) reps);
             }
             tab.add(m);
         }

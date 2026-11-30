@@ -305,6 +305,29 @@ public final class RTests {
         }
         check.accept(pEff < 0.05, "RPilotG: Wechselwirkungstest findet eingebauten Effekt (groesstes p ueber " + reps + " Wiederholungen " + pEff + ")");
         check.accept(pNull > 0.2, "RPilotG: Wechselwirkungstest ohne Effekt: mittleres p " + pNull + " > 0,2");
+        double pg = 0, pgN = 0;
+        for (int rep = 0; rep < reps; rep++) {
+            Rng r = new Rng(950 + rep); double[][] eff = new double[4][n], nul = new double[4][n];
+            for (int i = 0; i < n; i++) { double sh = 0.4 * (r.nextDouble() * 2 - 1);   // gemeinsamer Seed-Effekt (Paarung)
+                for (int k = 0; k < 4; k++) { double e = sh + 0.1 * (r.nextDouble() * 2 - 1); nul[k][i] = StrictMath.exp(e); eff[k][i] = StrictMath.exp(e + (k == 2 ? 0.3 : 0)); } }
+            pg = Math.max(pg, RPilotG.interaktionGepaartP(eff[2], eff[3], eff[0], eff[1], new Rng(5), 2000));
+            pgN += RPilotG.interaktionGepaartP(nul[2], nul[3], nul[0], nul[1], new Rng(5), 2000) / reps;
+        }
+        check.accept(pg < 0.05 && pgN > 0.2, "RPilotG: gepaarter Interaktionstest findet Effekt (max p " + pg + ") und ohne Effekt mittleres p " + pgN + " > 0,2");
+        // Sensitivitaet: Gedaechtnis gesperrt = altes Verhalten; mit Gedaechtnis reagiert r auf die Speicherzeile
+        {
+            int npl0 = RK.NPL; RK.NPL = 2; RAgentG s1 = new RAgentG(6, gLern(), true, 48); RWelt w = new RWelt(); w.reset(61, Bed.R, false); s1.neueEpisode();
+            double[] o = new double[RK.OBS], o2 = new double[RK.OBS]; double[] phi = null; int a = 0;
+            for (int t = 0; t < 15; t++) { w.beobachte(o); phi = s1.phi(o); a = s1.waehle(phi); w.schritt(a); w.beobachte(o2); s1.beobachteTakt(phi, a, w.reward, o2, w.fertig(), w.dH, w.slip, false, false, null); }
+            w.beobachte(o); phi = s1.phi(o);
+            double[] alt = phi.clone(); alt[8] += 0.1; double vAlt = s1.slipVorhersage(alt, 0);
+            double vMit = s1.slipVorhersage(s1.gestoert(phi, 0, 0.1), 0);
+            s1.sperre = true; double[] phiS = phi.clone(); for (int j = s1.phiBasis; j < s1.phiDim; j++) phiS[j] = 0;
+            double[] altS = phiS.clone(); altS[8] += 0.1;
+            check.accept(s1.slipVorhersage(s1.gestoert(phiS, 0, 0.1), 0) == s1.slipVorhersage(altS, 0), "RLaufG.sens: gesperrtes Gedaechtnis = Stoerung nur in phi (wie vorher)");
+            check.accept(vAlt != vMit, "RLaufG.sens: mit Gedaechtnis reagiert r auf die Aenderung in der Speicherzeile");
+            RK.NPL = npl0;
+        }
         // Gewichtszahlen
         int npl = RK.NPL; RK.NPL = 2; RAgent.Lern l = gLern();
         RAgentG g = new RAgentG(1, l, true, 48); RAgent b = new RAgent(1, l);
