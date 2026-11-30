@@ -61,6 +61,37 @@ public final class Netz {
         }
     }
 
+    /** Wie rueck(dOut) und schreibt zusaetzlich dL/dx in dIn (Laenge nIn, ueberschreibend). Regulation-G. */
+    public void rueck(double[] dOut, double[] dIn) {
+        double[] dh = rueckHidden(dOut, true);
+        eingang(dh, dIn);
+        for (int i = 0; i < nIn; i++) {
+            double xi = xRef[i];
+            if (xi == 0) continue;
+            int o = i * nH;
+            for (int j = 0; j < nH; j++) g1[o + j] += xi * dh[j];
+        }
+    }
+
+    /** Nur dL/dx (dIn ueberschreibend); akkumuliert KEINE Gewichtsgradienten. Regulation-G (Eingangsgradient fuer den Lesekopf). */
+    public void eingangsgradient(double[] dOut, double[] dIn) { eingang(rueckHidden(dOut, false), dIn); }
+
+    private double[] rueckHidden(double[] dOut, boolean akk) {
+        double[] dh = new double[nH];
+        for (int k = 0; k < nOut; k++) {
+            double d = dOut[k];
+            if (d == 0) continue;
+            if (akk) gb2[k] += d;
+            for (int j = 0; j < nH; j++) { if (akk) g2[j * nOut + k] += d * h[j]; dh[j] += d * w2[j * nOut + k]; }
+        }
+        for (int j = 0; j < nH; j++) { dh[j] *= 1 - h[j] * h[j]; if (akk) gb1[j] += dh[j]; }
+        return dh;
+    }
+
+    private void eingang(double[] dh, double[] dIn) {
+        for (int i = 0; i < nIn; i++) { double s = 0; int o = i * nH; for (int j = 0; j < nH; j++) s += w1[o + j] * dh[j]; dIn[i] = s; }
+    }
+
     /** Ein Gradientenschritt (Abstieg) mit Beschraenkung der Gesamtnorm; setzt die Gradienten zurueck. */
     public void schritt(double lr, double maxNorm) {
         double n2 = 0;

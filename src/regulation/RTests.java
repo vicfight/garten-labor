@@ -141,4 +141,35 @@ public final class RTests {
         check.accept(ex, "Episodenspeicher: kein Zugriff auf noch nicht gespeicherte Schritte");
         check.accept(RMachbarG.daneben(m, 0, 0) == w.daneben(0), "Episodenspeicher: Nachbarschaft aus Wahrnehmung ableitbar");
     }
+
+    // ---- Regulation-G ----
+    static double relAbw(double a, double b) { return Math.abs(a - b) / Math.max(1e-8, Math.max(Math.abs(a), Math.abs(b))); }
+
+    static double[] nullOut(Rng r) { double[] o = new double[3]; new besitz.Netz(5, 7, 3, r).vor(new double[]{0.3, -0.7, 0.1, 0.9, -0.2}, o); return o; }
+
+    /** Regulation-G Aufgabe 1: Eingangsgradient des Netzes. */
+    public static void g1(BiConsumer<Boolean, String> check) {
+        Rng r = new Rng(11);
+        besitz.Netz a = new besitz.Netz(5, 7, 3, r), b = new besitz.Netz(5, 7, 3, new Rng(11));
+        double[] x = new double[5], c = new double[3], dIn = new double[5], out = new double[3], o2 = new double[3];
+        for (int i = 0; i < 5; i++) x[i] = r.nextDouble() * 2 - 1;
+        for (int i = 0; i < 3; i++) c[i] = r.nextDouble() * 2 - 1;
+        a.vor(x, out); a.rueck(c, dIn);
+        double maxRel = 0, h = 1e-6;
+        for (int i = 0; i < 5; i++) {
+            double[] xp = x.clone(), xm = x.clone(); xp[i] += h; xm[i] -= h; double lp = 0, lm = 0;
+            a.vor(xp, o2); for (int k = 0; k < 3; k++) lp += c[k] * o2[k];
+            a.vor(xm, o2); for (int k = 0; k < 3; k++) lm += c[k] * o2[k];
+            maxRel = Math.max(maxRel, relAbw((lp - lm) / (2 * h), dIn[i]));
+        }
+        b.vor(x, out); b.rueck(c);
+        a.schritt(0.1, 0); b.schritt(0.1, 0);   // gleiche Gewichtsgradienten -> bitgleiche Gewichte -> bitgleiche Ausgaben
+        double[] y = {0.3, -0.7, 0.1, 0.9, -0.2}, oa = new double[3], ob = new double[3]; a.vor(y, oa); b.vor(y, ob);
+        boolean gleich = Arrays.equals(oa, ob);
+        besitz.Netz n3 = new besitz.Netz(5, 7, 3, new Rng(11)); double[] d3 = new double[5], o3 = new double[3];
+        n3.vor(x, o3); n3.eingangsgradient(c, d3); n3.schritt(0.1, 0); n3.vor(new double[]{0.3, -0.7, 0.1, 0.9, -0.2}, o3);
+        check.accept(Arrays.equals(d3, dIn) && Arrays.equals(o3, nullOut(new Rng(11))), "Regulation-G: Netz eingangsgradient() gleiches dIn, akkumuliert keine Gewichtsgradienten");
+        check.accept(maxRel < 1e-4, "Regulation-G: Netz Eingangsgradient stimmt numerisch (rel. Abw. " + maxRel + ")");
+        check.accept(gleich, "Regulation-G: Netz rueck(dOut,dIn) akkumuliert Gewichtsgradienten wie rueck(dOut)");
+    }
 }
