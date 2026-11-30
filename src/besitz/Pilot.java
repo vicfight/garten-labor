@@ -85,7 +85,13 @@ public final class Pilot {
         long t0 = System.nanoTime();
         // Planer
         double pa = 0, pb = 0, wa = 0;
-        for (int e = 0; e < N_EVAL; e++) { pa += Planer.episode(EVAL + e, Bed.B) / N_EVAL; pb += PlanerB.episode(EVAL + e, Bed.B) / N_EVAL; wa += Planer.wartend(EVAL + e, Bed.B) / N_EVAL; }
+        Path cd = null;
+        if (MESSUNG) { cd = basis.resolve("besitz/v2/cache/lauf" + LAUF); Files.createDirectories(cd); }
+        if (cd != null && Files.exists(cd.resolve("planer.json"))) { List<Object> pl = Json.liste(Json.lies(Files.readString(cd.resolve("planer.json")))); pa = ((Number) pl.get(0)).doubleValue(); pb = ((Number) pl.get(1)).doubleValue(); wa = ((Number) pl.get(2)).doubleValue(); }
+        else {
+            for (int e = 0; e < N_EVAL; e++) { pa += Planer.episode(EVAL + e, Bed.B) / N_EVAL; pb += PlanerB.episode(EVAL + e, Bed.B) / N_EVAL; wa += Planer.wartend(EVAL + e, Bed.B) / N_EVAL; }
+            if (cd != null) Files.writeString(cd.resolve("planer.json"), Json.schreibe(new double[]{pa, pb, wa}));
+        }
         final double fa = pa, fb = pb, fw = wa;
         System.out.printf("Planer(a) %.2f, Planer(b) %.2f, Warten %.2f%n", pa, pb, wa);
         // M3-Planerwerte
@@ -108,12 +114,22 @@ public final class Pilot {
         // Netze
         String[] conds = M3 ? new String[]{"B", "K1", "K2", "K3", "K4"} : new String[]{"B", "K1", "K2", "K4"};
         Map<String, List<Map<String, Object>>> res = new LinkedHashMap<>();
+        final Path cdf = cd;
+        if (MESSUNG) {
+            List<String[]> pend = new ArrayList<>();
+            for (String c : conds) for (int i = 0; i < nNetze; i++) if (!Files.exists(cdf.resolve(c + "-" + (SEED0 + i) + ".json"))) pend.add(new String[]{c, "" + (SEED0 + i)});
+            List<String[]> batch = new ArrayList<>(pend.subList(0, Math.min(Integer.parseInt(BesitzMain.arg(a, "--max", "100000")), pend.size())));
+            BesitzMain.parallel(batch.size(), 2, i -> netzCache(cdf, batch.get(i)[0], Long.parseLong(batch.get(i)[1]), lern, fb, fa, fw));
+            System.out.printf("Haeppchen: %d Netze fertig, %d offen%n", batch.size(), pend.size() - batch.size());
+            if (pend.size() > batch.size()) return 0;
+        }
         for (String c : conds) {
             final String cc = c;
-            res.put(c, BesitzMain.parallel(nNetze, 2, i -> netz(cc, SEED0 + i, lern, fb, fa, fw)));
+            res.put(c, BesitzMain.parallel(nNetze, 2, i -> MESSUNG ? netzCache(cdf, cc, SEED0 + i, lern, fb, fa, fw) : netz(cc, SEED0 + i, lern, fb, fa, fw)));
             System.out.printf("%s fertig (%.0f s)%n", c, (System.nanoTime() - t0) / 1e9);
         }
         double sek = (System.nanoTime() - t0) / 1e9;
+        if (MESSUNG) { double cpu = 0; for (List<Map<String, Object>> l : res.values()) for (Map<String, Object> n : l) cpu += ((Number) n.get("sek")).doubleValue(); sek = cpu / 2; }
         // Aggregation
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("status", "Pilot – nicht bestätigend"); out.put("netzeProBedingung", nNetze); out.put("seeds", SEED0 + "-" + (SEED0 + nNetze - 1));
@@ -212,7 +228,7 @@ public final class Pilot {
         for (String c : conds) for (Map<String, Object> n : res.get(c)) { if (n.containsKey("beispiel")) beispiel = Json.obj(n.get("beispiel")); }
         out.put("beispiel", beispiel);
         Files.createDirectories(basis.resolve("besitz/v" + Konfig.VERSION));
-        if (MESSUNG) { out.remove("vorschlaege"); out.put("status", "Messlauf " + LAUF + " (Versuch 2)"); out.put("urteile", urteile(res, zs, sgs, nNetze)); out.put("pruefsummeKriterien", KRIT.get("_sha")); out.put("konfigPruefsumme", konfigHash(lern)); }
+        if (MESSUNG) { out.remove("vorschlaege"); out.put("status", "Messlauf " + LAUF + " (Versuch 2)"); out.put("urteile", urteile(res, zs, sgs, nNetze)); out.put("pruefsummeKriterien", KRIT.get("_sha")); out.put("rechenzeitHinweis", "Summe der Netzzeiten / 2 Kerne (Lauf in Haeppchen mit Zwischenspeicherung)"); Path ab = basis.resolve("besitz/v2/cache/ABBRUECHE.txt"); if (Files.exists(ab)) out.put("abbrueche", Files.readString(ab)); out.put("konfigPruefsumme", konfigHash(lern)); }
         String stamm = MESSUNG ? "ergebnis-lauf" + LAUF : "pilot";
         Files.writeString(basis.resolve("besitz/v" + Konfig.VERSION + "/" + stamm + ".json"), Json.schreibe(out), StandardCharsets.UTF_8);
         // Rohdaten je Netz (ohne grosse Serien)
@@ -221,6 +237,31 @@ public final class Pilot {
         druck(out);
         System.out.printf("Gesamtrechenzeit Pilot: %.0f s%n", sek);
         return 0;
+    }
+
+    /** Wandelt JSON-Rohwerte zurueck: Zahlenlisten -> double[] (null -> NaN), Rest unveraendert. */
+    @SuppressWarnings("unchecked")
+    static Object normal(Object o) {
+        if (o instanceof Map<?, ?> m) { Map<String, Object> r = new LinkedHashMap<>(); for (var e : ((Map<String, Object>) m).entrySet()) r.put(e.getKey(), normal(e.getValue())); return r; }
+        if (o instanceof List<?> l) {
+            boolean zahlen = !l.isEmpty(); for (Object x : l) if (!(x == null || x instanceof Number)) zahlen = false;
+            if (zahlen) { double[] d = new double[l.size()]; for (int i = 0; i < d.length; i++) d[i] = l.get(i) == null ? Double.NaN : ((Number) l.get(i)).doubleValue(); return d; }
+            List<Object> r = new ArrayList<>(); for (Object x : l) r.add(normal(x)); return r;
+        }
+        return o;
+    }
+
+    /** Rohwerte eines Netzes mit Zwischenspeicherung: vorhandene Datei wird gelesen, sonst gerechnet und sofort geschrieben. */
+    static Map<String, Object> netzCache(Path dir, String cond, long seed, Agent.Lern lern, double pb, double pa, double w) {
+        try {
+            Path f = dir.resolve(cond + "-" + seed + ".json");
+            if (Files.exists(f)) return Json.obj(normal(Json.lies(Files.readString(f, StandardCharsets.UTF_8))));
+            String j = Json.schreibe(netz(cond, seed, lern, pb, pa, w));
+            Path tmp = dir.resolve(cond + "-" + seed + ".tmp");
+            Files.writeString(tmp, j, StandardCharsets.UTF_8);
+            Files.move(tmp, f, StandardCopyOption.ATOMIC_MOVE);
+            return Json.obj(normal(Json.lies(j)));
+        } catch (java.io.IOException e) { throw new RuntimeException(e); }
     }
 
     static String konfigHash(Agent.Lern l) { return Json.sha256(Json.schreibe(Konfig.beschreibung()) + Json.schreibe(lernMap(l))); }

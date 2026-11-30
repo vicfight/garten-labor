@@ -4,6 +4,7 @@ import besitz.BesitzWelt.Bed;
 import util.Rng;
 
 import java.util.Arrays;
+import java.util.Map;
 import java.util.function.BiConsumer;
 
 public final class BesitzTests {
@@ -75,6 +76,24 @@ public final class BesitzTests {
         }
         BesitzWelt sc = new BesitzWelt(); sc.szene(true, 0, Bed.B, 0, 0.8, 1, true);
         check.accept(Planer.suche(sc, 5)[3] == 1, "Kontrollierbarkeit: Szene mit zwei Voegeln - kein Plan verscheucht beide");
+    }
+
+    /** Zwischenspeicherung: Abbruch und Wiederaufnahme liefern dieselben Rohwerte wie ein Lauf am Stueck (Mini-Konfiguration, kein Messseed). */
+    public static void cache(BiConsumer<Boolean, String> check) {
+        try {
+            Konfig.setze(2, 12);
+            Agent.Lern l = new Agent.Lern(); l.episoden = 40;
+            java.nio.file.Path d = java.nio.file.Files.createTempDirectory("cache");
+            Map<String, Object> direkt = Pilot.netz("B", 4001, l, 1, 1, 0);
+            Map<String, Object> erst = Pilot.netzCache(d, "B", 4001, l, 1, 1, 0);          // rechnet und speichert
+            Map<String, Object> zweit = Pilot.netzCache(d, "B", 4001, l, 1, 1, 0);         // liest nur
+            direkt.remove("sek"); Map<String, Object> e1 = new java.util.LinkedHashMap<>(erst), e2 = new java.util.LinkedHashMap<>(zweit); e1.remove("sek"); e2.remove("sek");
+            String ref = util.Json.schreibe(Pilot.normal(util.Json.lies(util.Json.schreibe(direkt))));
+            check.accept(util.Json.schreibe(e1).equals(ref), "Cache: gerechnetes Netz = Lauf am Stueck");
+            check.accept(erst.get("sek").equals(zweit.get("sek")) && util.Json.schreibe(e2).equals(ref), "Cache: Wiederaufnahme liest vorhandene Rohwerte (identisch)");
+            check.accept(java.nio.file.Files.exists(d.resolve("B-4001.json")), "Cache: Netz sofort gespeichert");
+        } catch (Exception e) { check.accept(false, "Cache-Test: " + e); }
+        finally { Konfig.setze(1, 5); }
     }
 
     public static void agent(BiConsumer<Boolean, String> check) {

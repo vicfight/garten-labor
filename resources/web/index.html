@@ -463,10 +463,25 @@ function koKurve(k, pl) {
   g += `<polyline fill="none" stroke="var(--blau)" stroke-width="2.5" points="${k.map((v, i) => x(i) + "," + y(v)).join(" ")}"/>`;
   return g + `<text x="${W / 2}" y="${H - 6}" text-anchor="middle">Trainingsblöcke (je 100 Episoden), Mittel über die Netze in B</text></svg>`;
 }
+function koUrteile(u, n) {
+  const b = (ok, t) => `<span class="urteil ${ok ? "u-erfuellt" : "u-nicht"}">${ok ? "erfüllt" : "nicht erfüllt"}</span> ${t}`;
+  const l = u.lernkriterium, m1 = u.m1, m2 = u.m2;
+  return `<div class="karte"><h2>Urteile je Kriterium (vorab eingefroren)</h2><ul>
+   <li>${b(l.erfuellt, `<b>Lernkriterium</b>: Median Leistung/Planer (b) in B = ${f2(l.medianLeistungDurchPlanerB)} (Schwelle ${l.schwelle}; vorläufige technische Mindestanforderung, kein wissenschaftlich begründeter Grenzwert)`)}</li>
+   <li>${b(m1.erfuellt, `<b>M1</b> (alle Teile): `)}<ul>
+     <li>${b(m1.zOk, `untere Grenze Z-Median in B = ${f2(m1.zMedianUntergrenze)} (nötig &gt; ${m1.zSchwelle})`)}</li>
+     <li>${b(m1.sOk, `untere Grenze Median der absoluten Empfindlichkeit (gekoppelt) = ${f3(m1.sGekMedianUntergrenze)} (nötig &gt; ${m1.sSchwelle})`)}</li>
+     <li>${b(m1.testsOk, `Holm-p log Z: B&gt;K1 ${f3(m1.pHolmBgegenK1)}, B&gt;K2 ${f3(m1.pHolmBgegenK2)}, B&gt;K4 ${f3(m1.pHolmBgegenK4)} (je &lt; 0,05)`)}</li></ul></li>
+   <li>${b(m2.erfuellt, `<b>M2</b>: Umlernquote ${m2.umlernNetze}/${n} (untere CP-Grenze ${f2(m2.umlernquoteUntergrenzeCP)}) gegen Fehlalarmquote ${m2.fehlalarmNetze}/${n} (obere CP-Grenze ${f2(m2.fehlalarmObergrenzeCP)})`)}</li></ul>
+   <div class="gesamt ${u.haltepunktDiesesLaufs ? "ok" : "nein"}">Dieser Lauf: Lernkriterium, M1 und M2 ${u.haltepunktDiesesLaufs ? "alle erfüllt" : "nicht alle erfüllt"}</div></div>`;
+}
 function koVersionen(k) {
   let h = "";
+  if (k.gesamt) h += `<div class="gesamt ${k.gesamt.urteil.includes("NICHT") ? "nein" : "ok"}">${esc(k.gesamt.urteil)}</div><div class="muted">Bestanden nur, wenn Lernkriterium, M1 und M2 in beiden Läufen erfüllt sind. Das Ziel von M2 wurde nach dem Pilot geändert von „die Mehrheit lernt um“ zu „Umlernen ist zuverlässig nachweisbar“; die frühere 80-%-Marke bleibt als späteres Entwicklungsziel.</div>`;
   if (k.machbarkeit) h += koMachbar(k.machbarkeit);
   if (k.v2) h += `<h2 style="margin:18px 0 6px">Versuch 2 – Pilot (nicht bestätigend)</h2>` + koPilot(k.v2);
+  if (k.lauf1) h += `<h2 style="margin:18px 0 6px">Versuch 2 – Messlauf 1 (Seeds 70000–)</h2>` + koPilot(k.lauf1);
+  if (k.lauf2) h += `<h2 style="margin:18px 0 6px">Versuch 2 – Messlauf 2 (Wiederholung, Seeds 70100–)</h2>` + koPilot(k.lauf2);
   if (k.v1) h += `<h2 style="margin:18px 0 6px">Versuch 1 – abgebrochen nach Pilot, keine Bestätigungsstudie</h2><div class="karte"><div class="muted">Versuch 1 bleibt sichtbar. Er wurde nach dem Pilot abgebrochen: Das Netz lernte die Aufgabe nur teilweise, die Unterscheidung „kontrollierbar / nicht kontrollierbar“ war schwach (Z etwa 1,2 statt mindestens 3) und der Tausch wurde fast nie nachvollzogen. Die Daten unten sind unverändert Pilotdaten.</div></div>` + koPilot(k.v1);
   return h;
 }
@@ -493,7 +508,8 @@ function koPilot(p) {
     <div class="muted">Erklärung durch die Trainingsgeschichte (Regression, B): Steigung ${f2(B.B.m3Regression.steigung)}, r = ${f2(B.B.m3Regression.r)} (n = ${B.B.m3Regression.n}). Nach Geschichte gepaarte Testfälle: ${esc(B.B.m3GepaarteTestfaelle)}. K5: Eine fortbestehende Bevorzugung wäre nur „vereinbar mit Gewohnheit“.</div></div>`;
   h += `<div class="karte"><h2>Lernkurve (B)</h2>${koKurve(B.B.lernkurve, pl)}<div class="muted">Leistung / Planer (b) in B: ${ci(B.B.verhaeltnisPlanerB)}; Anteil des erreichbaren Gewinns über „Warten“: ${ci(B.B.gewinnanteilB)}.</div></div>`;
   if (p.exploration) { const ex = p.exploration; h += `<div class="karte"><h2>Exploration (Gießen je Pflanze, Training in B)</h2><div class="muted">${esc(ex.regel)}. Netze mit einer kaum gegossenen Pflanze: <b>${ex.netzeMitKaumGegossenerPflanzeB} von ${p.netzeProBedingung}</b>. Anteil der Gießvorgänge bei der kontrollierbaren Pflanze (letzte 20 % des Trainings), je Netz: ${ex.proNetzB.map(n => { const g = n.giessenGekLetzte20Prozent + n.giessenUngekLetzte20Prozent; return g ? Math.round(100 * n.giessenGekLetzte20Prozent / g) + " %" : "–"; }).join(", ")}.</div></div>`; }
-  h += `<div class="karte"><h2>Vorschläge für die Kriterien (nicht eingefroren)</h2><ul>
+  if (p.urteile) h += koUrteile(p.urteile, p.netzeProBedingung);
+  if (V) h += `<div class="karte"><h2>Vorschläge für die Kriterien (nicht eingefroren)</h2><ul>
     <li>Schwelle Z (95. Perzentil aus K1 und K4): <b>${f2(V.schwelleZ_95Perzentil_K1undK4)}</b>; obere Intervallgrenze des Medians K1 / K4: ${f2(V.schwelleZ_obereGrenzeMedianK1)} / ${f2(V.schwelleZ_obereGrenzeMedianK4)}</li>
     <li>Schwelle absolute Empfindlichkeit gekoppelt (95. Perzentil aus K1 und K4): <b>${f3(V.schwelleSGek_95Perzentil_K1undK4)}</b></li>
     <li>Lernkriterium (Leistung / Planer (b)): <b>${f2(V.lernkriteriumVerhaeltnisPlanerB)}</b> (untere Intervallgrenze der Pilotleistung, mindestens 0,5; Pilot ${ci(V.pilotVerhaeltnisPlanerB)})</li>

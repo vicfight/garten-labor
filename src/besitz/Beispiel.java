@@ -42,13 +42,16 @@ public final class Beispiel {
     public static String json(Path basis) throws java.io.IOException {
         Map<String, Object> m = new LinkedHashMap<>();
         Path p1 = basis.resolve("besitz/v1/pilot.json"), p2 = basis.resolve("besitz/v2/pilot.json");
-        m.put("status", Files.isRegularFile(p2) ? "Pilot – nicht bestätigend" : Files.isRegularFile(p1) ? "Pilot – nicht bestätigend (Versuch 1 abgebrochen)" : "Vorschau – noch keine Messdaten");
+        m.put("status", Files.isRegularFile(basis.resolve("besitz/v2/gesamturteil.json")) ? "Versuch 2 – Messläufe abgeschlossen" : Files.isRegularFile(p2) ? "Pilot – nicht bestätigend" : Files.isRegularFile(p1) ? "Pilot – nicht bestätigend (Versuch 1 abgebrochen)" : "Vorschau – noch keine Messdaten");
         Konfig.setze(1, 5);
         m.put("beispiel", erzeuge(4242));
         String j = util.Json.schreibe(m);
         j = j.substring(0, j.length() - 1);
         j += ",\"v1\":" + (Files.isRegularFile(p1) ? Files.readString(p1, java.nio.charset.StandardCharsets.UTF_8) : "null");
         j += ",\"v2\":" + (Files.isRegularFile(p2) ? Files.readString(p2, java.nio.charset.StandardCharsets.UTF_8) : "null");
+        for (int l = 1; l <= 2; l++) { Path pl = basis.resolve("besitz/v2/ergebnis-lauf" + l + ".json"); j += ",\"lauf" + l + "\":" + (Files.isRegularFile(pl) ? Files.readString(pl, java.nio.charset.StandardCharsets.UTF_8) : "null"); }
+        Path pg = basis.resolve("besitz/v2/gesamturteil.json");
+        j += ",\"gesamt\":" + (Files.isRegularFile(pg) ? Files.readString(pg, java.nio.charset.StandardCharsets.UTF_8) : "null");
         Path mb = basis.resolve("besitz/v2/machbarkeit.json");
         j += ",\"machbarkeit\":" + (Files.isRegularFile(mb) ? Files.readString(mb, java.nio.charset.StandardCharsets.UTF_8) : "null") + "}";
         return j;
