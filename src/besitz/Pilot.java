@@ -187,7 +187,7 @@ public final class Pilot {
         bed.put("K5", k5);
         // M3-Erklaerung: Regression Anteil ~ log(Handlungsverhaeltnis) in B
         if (M3) {
-        double[] x = col(B, n -> Math.log((arr(n, "hist")[0] + 1) / (arr(n, "hist")[1] + 1))), y = col(B, n -> arr(n, "m3s2")[0]);
+        double[] x = col(B, n -> StrictMath.log((arr(n, "hist")[0] + 1) / (arr(n, "hist")[1] + 1))), y = col(B, n -> arr(n, "m3s2")[0]);
         bb.put("m3Regression", regression(x, y));
         bb.put("m3GepaarteTestfaelle", "nicht umgesetzt (offen)");
         }
@@ -214,7 +214,7 @@ public final class Pilot {
         double[] nullZ = concat(zs.get("K1"), zs.get("K4")), nullS = concat(sgs.get("K1"), sgs.get("K4"));
         double[] lr = col(B, n -> dbl(n, "verhaeltnisPlanerB")), lrb = bootMittel(lr);
         double[] lb = Arrays.stream(zs.get("B")).map(Math::log).toArray(), lk = Arrays.stream(zs.get("K1")).map(Math::log).toArray();
-        double[] diff = bootDiff(lb, lk); double sp = Math.sqrt((Math.pow(Stats.sd(lb), 2) + Math.pow(Stats.sd(lk), 2)) / 2);
+        double[] diff = bootDiff(lb, lk); double sp = Math.sqrt((StrictMath.pow(Stats.sd(lb), 2) + StrictMath.pow(Stats.sd(lk), 2)) / 2);
         double dLow = diff[1] / sp;
         Map<String, Object> vor = new LinkedHashMap<>();
         vor.put("hinweis", "VORSCHLAEGE, nicht eingefroren");
@@ -222,7 +222,7 @@ public final class Pilot {
         vor.put("schwelleSGek_95Perzentil_K1undK4", quantil(nullS, .95));
         vor.put("lernkriteriumVerhaeltnisPlanerB", Math.max(lrb[1], 0.5)); vor.put("pilotVerhaeltnisPlanerB", lrb);
         vor.put("effektLogZ_B_minus_K1", diff); vor.put("effektGroesse_d_untereGrenze", dLow);
-        vor.put("netzanzahl90ProzentTrennschaerfe", dLow <= 0 ? "keine Bestaetigungsstudie (untere Grenze <= 0), nur berichten" : (Object) (int) Math.ceil(2 * Math.pow(1.959964 + 1.281552, 2) / (dLow * dLow)));
+        vor.put("netzanzahl90ProzentTrennschaerfe", dLow <= 0 ? "keine Bestaetigungsstudie (untere Grenze <= 0), nur berichten" : (Object) (int) Math.ceil(2 * StrictMath.pow(1.959964 + 1.281552, 2) / (dLow * dLow)));
         out.put("vorschlaege", vor);
         List<Object> roh = new ArrayList<>();
         Map<String, Object> beispiel = null;

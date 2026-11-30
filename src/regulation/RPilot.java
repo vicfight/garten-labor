@@ -14,9 +14,11 @@ import java.util.concurrent.*;
 public final class RPilot {
     private RPilot() {}
 
-    static final long SEED0 = 5100, EVAL = 700000L, V1S = 710000L, V2S = 720000L, V3S = 730000L, V4S = 740000L;
+    static long SEED0 = 5100; static final long EVAL = 700000L, V1S = 710000L, V2S = 720000L, V3S = 730000L, V4S = 740000L;
     static final int N_EVAL = 40, N_V1 = 40, N_V2 = 48, N_V3 = 24, N_V4 = 24;
-    static final String[] CONDS = {"R", "RK0", "RB", "RF", "RU", "RS"};
+    static String[] CONDS = {"R", "RK0", "RB", "RF", "RU", "RS"};
+    /** Ausgabeordner (relativ), Lernparameter-Quelle; Version 5 ueberschreibt beides. */
+    static String OUT = "regulation/v2"; static java.util.function.Supplier<RAgent.Lern> LERN = RAgent.Lern::new;
 
     static Bed bed(String c) { return switch (c) { case "RK0" -> Bed.RK0; case "RB" -> Bed.RB; case "RS" -> Bed.RS; default -> Bed.R; }; }
 
@@ -110,9 +112,9 @@ public final class RPilot {
     }
 
     public static int main(Path basis, String[] a) throws Exception {
-        RAgent.Lern lern = new RAgent.Lern();
+        RAgent.Lern lern = LERN.get();
         int nNetze = Integer.parseInt(arg(a, "--netze", "20")), max = Integer.parseInt(arg(a, "--max", "100000"));
-        Path dir = basis.resolve("regulation/v2/cache/pilot"); Files.createDirectories(dir);
+        Path dir = basis.resolve(OUT + "/cache/pilot"); Files.createDirectories(dir);
         Map<String, Object> pl = planer(dir.getParent());
         List<String[]> pend = new ArrayList<>();
         for (String c : CONDS) for (int i = 0; i < nNetze; i++) if (!Files.exists(dir.resolve(c + "-" + (SEED0 + i) + ".json"))) pend.add(new String[]{c, "" + (SEED0 + i)});
@@ -174,10 +176,10 @@ public final class RPilot {
         for (int i = 0; i < namen.size(); i++) vgl.add(Map.of("vergleich", namen.get(i), "p", pv[i], "pHolm", ph[i]));
         out.put("vergleiche", vgl);
         out.put("vorschlaege", vorschlaege(res, zs, nNetze));
-        Files.writeString(basis.resolve("regulation/v2/pilot.json"), Json.schreibe(out), StandardCharsets.UTF_8);
+        Files.writeString(basis.resolve(OUT + "/pilot.json"), Json.schreibe(out), StandardCharsets.UTF_8);
         List<Object> roh = new ArrayList<>();
         for (String c : CONDS) for (Map<String, Object> n : res.get(c)) { Map<String, Object> k = new LinkedHashMap<>(n); k.put("bedingung", c); Map<String, Object> v3 = new LinkedHashMap<>(Json.obj(k.get("v3"))); v3.remove("zSerie"); k.put("v3", v3); roh.add(k); }
-        Files.writeString(basis.resolve("regulation/v2/pilot-roh.json"), Json.schreibe(roh), StandardCharsets.UTF_8);
+        Files.writeString(basis.resolve(OUT + "/pilot-roh.json"), Json.schreibe(roh), StandardCharsets.UTF_8);
         for (String c : CONDS) { Map<String, Object> b = Json.obj(bed.get(c)); System.out.printf("%s: Leistung/Planer(b) %.2f | Z-Median %.2f [%.2f; %.2f] | V2(0) Ueberschuss %.2f | V4 waehrend-vor %.2f%n", c, ((double[]) b.get("verhaeltnisPlanerB"))[0], ((double[]) b.get("v1ZMedian"))[0], ((double[]) b.get("v1ZMedian"))[1], ((double[]) b.get("v1ZMedian"))[2], ((double[]) b.get("v2Modus0UeberschussUeberPlaner"))[0], ((double[]) b.get("v4WaehrendMinusVor"))[0]); }
         System.out.println("Vorschlaege: " + Json.schreibe(out.get("vorschlaege"))); System.out.println("Vergleiche: " + Json.schreibe(vgl));
         return 0;
@@ -199,6 +201,7 @@ public final class RPilot {
         v.put("schwelleZ_95Perzentil_RK0undRU", quantil(nullZ, .95)); v.put("schwelleZ_obereGrenzeMedianRK0", boot(zs.get("RK0"), true)[2]); v.put("schwelleZ_obereGrenzeMedianRU", boot(zs.get("RU"), true)[2]);
         double[] lrb = boot(col(res.get("R"), x -> nz(x.get("verhaeltnisPlanerB"))), false);
         v.put("pilotVerhaeltnisPlanerB_R", lrb); v.put("lernkriteriumVerhaeltnisPlanerB", Math.max(lrb[1], 0.5));
+        double[] gw = boot(col(res.get("R"), x -> nz(x.get("gewinnanteilB"))), false); v.put("pilotGewinnanteil_R", gw); v.put("lernkriteriumGewinnanteil", Math.max(gw[1], 0.30));
         // Power: Bootstrap von N Netzen je Bedingung, R > RK0 und R > RU in log Z (Permutationstest 1000, beide p < 0,025)
         Rng r = new Rng(424242); List<Object> tab = new ArrayList<>(); int nWahl = -1;
         double[] lz = Arrays.stream(zs.get("R")).map(Math::log).toArray(), l0 = Arrays.stream(zs.get("RK0")).map(Math::log).toArray(), lu = Arrays.stream(zs.get("RU")).map(Math::log).toArray();

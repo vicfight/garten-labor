@@ -80,7 +80,7 @@ public final class Agent {
         double mx = Double.NEGATIVE_INFINITY;
         for (int k = 0; k < Konfig.AKTIONEN; k++) mx = Math.max(mx, oPol[k]);
         double s = 0;
-        for (int k = 0; k < Konfig.AKTIONEN; k++) { probs[k] = Math.exp(oPol[k] - mx); s += probs[k]; }
+        for (int k = 0; k < Konfig.AKTIONEN; k++) { probs[k] = StrictMath.exp(oPol[k] - mx); s += probs[k]; }
         for (int k = 0; k < Konfig.AKTIONEN; k++) probs[k] /= s;
     }
 
@@ -125,9 +125,9 @@ public final class Agent {
             double v = oPol[Konfig.AKTIONEN];
             double delta = Math.max(-5, Math.min(5, sr[i] + p.gamma * v2 - v));
             double ent = 0;
-            for (int k = 0; k < Konfig.AKTIONEN; k++) ent -= pi[k] * Math.log(pi[k] + 1e-12);
+            for (int k = 0; k < Konfig.AKTIONEN; k++) ent -= pi[k] * StrictMath.log(pi[k] + 1e-12);
             for (int k = 0; k < Konfig.AKTIONEN; k++)
-                dOut[k] = (-delta * ((k == sa[i] ? 1 : 0) - pi[k]) + p.entropie * pi[k] * (Math.log(pi[k] + 1e-12) + ent)) / sn;
+                dOut[k] = (-delta * ((k == sa[i] ? 1 : 0) - pi[k]) + p.entropie * pi[k] * (StrictMath.log(pi[k] + 1e-12) + ent)) / sn;
             dOut[Konfig.AKTIONEN] = -0.5 * delta / sn;
             pol.rueck(dOut);
         }

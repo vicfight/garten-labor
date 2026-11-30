@@ -48,6 +48,7 @@ public final class Main {
                 System.out.println("Geschrieben: " + p + " (" + java.nio.file.Files.size(p) / 1024 + " KB)");
             }
             case "besitz" -> System.exit(besitz.BesitzMain.main(basis, a));
+            case "repro" -> System.exit(regulation.RRepro.main());
             case "regulation" -> System.exit(regulation.RMain.main(basis, a));
             case "kalibrierung" -> System.exit(labor.Kalibrierung.main(basis, Integer.parseInt(arg(a, "--seeds", "100"))));
             case "annahme" -> System.exit(labor.Annahme.main(basis, Integer.parseInt(arg(a, "--seeds", "5"))));

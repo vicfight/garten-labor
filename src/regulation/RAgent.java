@@ -78,7 +78,7 @@ public final class RAgent {
         double mx = Double.NEGATIVE_INFINITY;
         for (int k = 0; k < RK.AKT; k++) mx = Math.max(mx, oPol[k]);
         double s = 0;
-        for (int k = 0; k < RK.AKT; k++) { probs[k] = Math.exp(oPol[k] - mx); s += probs[k]; }
+        for (int k = 0; k < RK.AKT; k++) { probs[k] = StrictMath.exp(oPol[k] - mx); s += probs[k]; }
         for (int k = 0; k < RK.AKT; k++) probs[k] /= s;
     }
 
@@ -121,9 +121,9 @@ public final class RAgent {
             double v = oPol[RK.AKT];
             double delta = Math.max(-5, Math.min(5, sr[i] + p.gamma * v2 - v));
             double ent = 0;
-            for (int k = 0; k < RK.AKT; k++) ent -= pi[k] * Math.log(pi[k] + 1e-12);
+            for (int k = 0; k < RK.AKT; k++) ent -= pi[k] * StrictMath.log(pi[k] + 1e-12);
             for (int k = 0; k < RK.AKT; k++)
-                dOut[k] = (-delta * ((k == sa[i] ? 1 : 0) - pi[k]) + p.entropie * pi[k] * (Math.log(pi[k] + 1e-12) + ent)) / sn;
+                dOut[k] = (-delta * ((k == sa[i] ? 1 : 0) - pi[k]) + p.entropie * pi[k] * (StrictMath.log(pi[k] + 1e-12) + ent)) / sn;
             dOut[RK.AKT] = -0.5 * delta / sn;
             pol.rueck(dOut);
         }

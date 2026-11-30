@@ -28,7 +28,7 @@ public final class RMachbar {
                 if (ho[i][u - 1] < 0.1 || ho[i][u] < 0.1 || ho[i][u + 1] < 0.1) continue;   // untere Begrenzung verfaelscht die Schaetzung
                 double m1 = ho[i][u] + (ho[i][u + 1] - ho[i][u]) / RK.FOLGE, m0 = ho[i][u - 1] + (ho[i][u] - ho[i][u - 1]) / RK.FOLGE;
                 double pred = Math.min(1, m0 - RK.VERDUNSTUNG + (giess[i][u] ? RK.WASSER : 0)) - m0;
-                s += Math.pow(m1 - m0 - pred, 2); n++;
+                s += StrictMath.pow(m1 - m0 - pred, 2); n++;
             }
             sc[i] = n < 3 ? -1e9 : -s / n;
         }
@@ -41,7 +41,7 @@ public final class RMachbar {
         double var = RK.SIGS * RK.SIGS + 0.03 * 0.03;
         for (int i = 0; i < 3; i++) for (int u = u0; u < t; u++) {
             double p = Math.min(0.999, Math.max(0.001, RK.PMAX * (1 - ho[i][u])));
-            sc[i] += Math.log(slip[u] ? p : 1 - p);
+            sc[i] += StrictMath.log(slip[u] ? p : 1 - p);
             double d = sig[u] - (1 - ho[i][u + 1]); sc[i] -= 0.5 * d * d / var;
         }
         return argmax(sc, r);

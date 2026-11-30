@@ -15,7 +15,7 @@ public final class Krit {
     public static final double Z_SCHWELLE = 1.29, S_SCHWELLE = 0.0084, LERN = 0.67, ALPHA = 0.05;
 
     static double binomCdf(int k, int n, double p) {  // P(X <= k)
-        double s = 0, c = Math.pow(1 - p, n);
+        double s = 0, c = StrictMath.pow(1 - p, n);
         for (int i = 0; i <= k; i++) { s += c; c *= (n - i) / (double) (i + 1) * p / (1 - p); }
         return Math.min(1, s);
     }

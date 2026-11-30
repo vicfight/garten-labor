@@ -51,7 +51,7 @@ public final class RTests {
                     if (bs[b] != Bed.RK0) { w.h[1] = 0.1; w.m[1] = 0.1; }   // h_reg niedrig (R: wirkt; RB: nicht)
                     w.hs = 0.9;                                        // latente Schaerfepflanze gesund
                     w.schritt(RK.WARTEN);
-                    if (w.slip) sl++; n++; sq += Math.pow(w.ho[0] - w.h[0], 2);
+                    if (w.slip) sl++; n++; sq += StrictMath.pow(w.ho[0] - w.h[0], 2);
                 }
             }
             rate[b] = sl / (double) n; sd[b] = Math.sqrt(sq / n);

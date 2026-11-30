@@ -1,1 +1,1 @@
-regulation --v5-lerntor
+regulation --v5-pilot

@@ -24,7 +24,7 @@ public final class Rng {
     /** Standardnormal (Box-Muller, ohne Zwischenspeicher, daher zustandsfrei ausser s). */
     public double gauss() {
         double u = 1.0 - nextDouble(), v = nextDouble();
-        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+        return Math.sqrt(-2.0 * StrictMath.log(u)) * StrictMath.cos(2.0 * Math.PI * v);
     }
 
     /** Zustand verlustfrei in 3 floats (22+22+20 Bit) ablegen; jede Teilzahl ist in float exakt. */

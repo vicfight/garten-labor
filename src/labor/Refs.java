@@ -177,7 +177,7 @@ public final class Refs {
                 double s = 0.05 * eps[i];                           // (B) Rauschen nur im Zustand
                 for (int j = 0; j < N; j++) s += W[i][j] * z[j];
                 for (int j = 0; j < 4; j++) s += U[i][j] * a[j];
-                zn[i] = (float) Math.tanh(s);
+                zn[i] = (float) StrictMath.tanh(s);
             }
             System.arraycopy(zn, 0, z, 0, N);
             return handlung;
@@ -193,7 +193,7 @@ public final class Refs {
                 p[j] = l / TEMP;
                 mx = Math.max(mx, p[j]);
             }
-            for (int j = 0; j < 10; j++) { p[j] = Math.exp(p[j] - mx); sum += p[j]; }
+            for (int j = 0; j < 10; j++) { p[j] = StrictMath.exp(p[j] - mx); sum += p[j]; }
             double cum = 0;
             for (int j = 0; j < 10; j++) { cum += p[j] / sum; if (r < cum) return j; }
             return 9;

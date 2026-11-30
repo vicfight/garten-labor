@@ -59,7 +59,7 @@ public final class PlanerB {
                 double d = (hNeu[i] - hp) / SIGMA_OBS;
                 lw += -0.5 * d * d;
             }
-            wt[p] = Math.exp(lw) + 1e-300; sw += wt[p];
+            wt[p] = StrictMath.exp(lw) + 1e-300; sw += wt[p];
         }
         // systematische Neuziehung
         int[] c2 = new int[NP]; double[][] m2 = new double[NP][2];

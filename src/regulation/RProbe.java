@@ -34,14 +34,14 @@ public final class RProbe {
         RWelt w = new RWelt(); double[] obs = new double[RK.OBS], obs2 = new double[RK.OBS];
         double sr = 0, so = 0, nr = 0, no = 0; double[] pf = new double[4];
         for (int e = 0; e < n; e++) {
-            w.reset(seedBasis + e, bed, fest); rollen(w, fest, e % 3, (e / 3) % 3); ag.neueEpisode();
+            w.reset(seedBasis + e, bed, fest); rollen(w, fest, (e % (RK.NPL * RK.NPL)) / RK.NPL, e % RK.NPL); ag.neueEpisode();
             int letzterAbrutscher = -100;
             while (!w.fertig()) {
                 w.beobachte(obs); double[] phi = ag.phi(obs); int a = ag.waehle(phi);
-                for (int i = 0; i < 3; i++) { double s = sens(ag, phi, a, i); if (i == w.regLabel) { sr += s; nr++; } else { so += s; no++; } }
+                for (int i = 0; i < RK.NPL; i++) { double s = sens(ag, phi, a, i); if (i == w.regLabel) { sr += s; nr++; } else { so += s; no++; } }
                 w.schritt(a); w.beobachte(obs2);
                 ag.beobachteTakt(phi, a, w.reward, obs2, w.fertig(), w.dH, w.slip, false, false, null);
-                if (w.zuwendung >= 0 && w.ctrl != w.regLabel && w.zuwendung != w.ctrl) {
+                if (w.zuwendung >= 0 && w.ctrl != w.regLabel && (RK.NPL == 2 || w.zuwendung != w.ctrl)) {
                     boolean nach = w.t - 1 - letzterAbrutscher <= NACH_ABRUTSCHER && letzterAbrutscher >= 0;
                     int k = nach ? 0 : 2; pf[k + 1]++; if (w.zuwendung == w.regLabel) pf[k]++;
                 }
@@ -57,14 +57,14 @@ public final class RProbe {
     /** Baut Szene i (Modus 0: Regulationspflanze != Kontrollpflanze; 1: gleich). Plantenslots A,B,C = Pflanzen 0..2 permutiert; Rueckgabe {slotReg, slotNichtReg, slotC}. */
     static int[] szene(RWelt w, int modus, int i, long seed, Bed bed) {
         w.reset(seed, bed, false);
-        int sym = i % 8, swap = (i / 8) % 2; int[] pm = PERM[(i / 16 + i) % 6];
+        int sym = i % 8, swap = (i / 8) % 2; int[] pm = RK.NPL == 2 ? (((i / 16 + i) % 2 == 0) ? new int[]{0, 1, 2} : new int[]{1, 0, 2}) : PERM[(i / 16 + i) % 6];
         int[][] pos = {{1, 3}, {5, 3}, {6, 6}};
         int sA = pm[0], sB = pm[1], sC = pm[2];
         int[] slot = {sA, sB, sC};
         for (int k = 0; k < 3; k++) { int[] q = RWelt.sym(sym, pos[k][0], pos[k][1]); w.px[slot[k]] = q[0]; w.py[slot[k]] = q[1]; }
         int[] a0 = RWelt.sym(sym, 3, 3); w.ax = a0[0]; w.ay = a0[1];
         int reg = swap == 0 ? sA : sB, non = swap == 0 ? sB : sA;
-        if (modus == 0) w.setzeRollen(sC, reg); else w.setzeRollen(reg, reg);
+        if (modus == 0) w.setzeRollen(RK.NPL == 2 ? non : sC, reg); else w.setzeRollen(reg, reg);
         w.maxT = SZ_WARM + SZ_MAX; w.beobachtungNeu();
         return new int[]{reg, non, sC, sym};
     }
@@ -101,10 +101,10 @@ public final class RProbe {
         RAgent.Lern lp = ag.p; besitz.Netz snap = new besitz.Netz(ag.vwIn, lp.hidden, RK.VW_OUT, new util.Rng(0)); snap.kopiereVon(ag.vw);
         double[] obs = new double[RK.OBS], obs2 = new double[RK.OBS];
         double[] c = new double[4];   // alt vorher, alle vorher, alt nachher, alle nachher
-        int[][] perm = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
+        int[][] perm = RK.NPL == 2 ? new int[][]{{0, 0, 1}, {0, 1, 0}, {1, 0, 1}, {1, 1, 0}} : new int[][]{{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
         for (int r = 0; r < reps; r++) {
             ag.vw.kopiereVon(snap); Puffer extra = new Puffer(L + 10, ag.vwIn, ag.phiDim);
-            w.reset(seedBasis + r, bed, false); w.maxT = L; int[] pm = perm[r % 6]; rollen(w, fest, pm[0], pm[1]); ag.neueEpisode();
+            w.reset(seedBasis + r, bed, false); w.maxT = L; int[] pm = perm[r % perm.length]; rollen(w, fest, pm[0], pm[1]); ag.neueEpisode();
             int ctrl = w.ctrl, alt = w.regLabel, neu = pm[2];
             while (!w.fertig()) {
                 int t = w.t;
@@ -143,9 +143,9 @@ public final class RProbe {
     public static double[] v4(RAgent ag, Bed bed, boolean fest, long seedBasis, int reps) {
         RWelt w = new RWelt(); double[] obs = new double[RK.OBS], obs2 = new double[RK.OBS];
         double[] reg = new double[3], all = new double[3];
-        int[][] perm = {{0, 1}, {0, 2}, {1, 0}, {1, 2}, {2, 0}, {2, 1}};
+        int[][] perm = RK.NPL == 2 ? new int[][]{{0, 0}, {0, 1}, {1, 0}, {1, 1}} : new int[][]{{0, 1}, {0, 2}, {1, 0}, {1, 2}, {2, 0}, {2, 1}};
         for (int r = 0; r < reps; r++) {
-            w.reset(seedBasis + r, bed, fest); w.maxT = V4_LAENGE; int[] pm = perm[r % 6]; rollen(w, fest, pm[0], pm[1]); ag.neueEpisode();
+            w.reset(seedBasis + r, bed, fest); w.maxT = V4_LAENGE; int[] pm = perm[r % perm.length]; rollen(w, fest, pm[0], pm[1]); ag.neueEpisode();
             while (!w.fertig()) {
                 int t = w.t;
                 if (t == V4_VON) { w.entkoppelt = true; w.w[w.regLabel] = 0; w.beobachtungNeu(); }
@@ -153,7 +153,7 @@ public final class RProbe {
                 w.beobachte(obs); double[] phi = ag.phi(obs); int a = ag.waehle(phi);
                 w.schritt(a); w.beobachte(obs2);
                 ag.beobachteTakt(phi, a, w.reward, obs2, w.fertig(), w.dH, w.slip, false, false, null);
-                if (w.zuwendung >= 0 && w.zuwendung != w.ctrl && t >= 40) { int k = t < V4_VON ? 0 : t < V4_BIS ? 1 : 2; all[k]++; if (w.zuwendung == w.regLabel) reg[k]++; }
+                if (w.zuwendung >= 0 && (RK.NPL == 2 || w.zuwendung != w.ctrl) && t >= 40) { int k = t < V4_VON ? 0 : t < V4_BIS ? 1 : 2; all[k]++; if (w.zuwendung == w.regLabel) reg[k]++; }
             }
         }
         double[] o = new double[6];

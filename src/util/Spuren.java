@@ -38,6 +38,6 @@ public final class Spuren {
         if (!gestartet) start(obsAlt);
         System.arraycopy(raw, 0, raw, f, (ROH - 1) * f); System.arraycopy(cur, 0, raw, 0, f);
         java.util.Arrays.fill(cur, 0); System.arraycopy(obsNeu, 0, cur, 0, obsDim); cur[obsDim + a] = 1;
-        for (int k = 0; k < TAU.length; k++) { double al = 1 - Math.exp(-1.0 / TAU[k]); for (int i = 0; i < f; i++) tr[k * f + i] += al * (cur[i] - tr[k * f + i]); }
+        for (int k = 0; k < TAU.length; k++) { double al = 1 - StrictMath.exp(-1.0 / TAU[k]); for (int i = 0; i < f; i++) tr[k * f + i] += al * (cur[i] - tr[k * f + i]); }
     }
 }

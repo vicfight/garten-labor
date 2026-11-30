@@ -35,7 +35,7 @@ public final class RMachbar4 {
                 double mu = h0 + (h1 - h0) / F, mu1 = h1 + (h2 - h1) / F;
                 double pred = Math.min(1, Math.max(0, mu - RK.VERDUNSTUNG + (water && !slip && daneben(fr[ku], i) ? RK.WASSER : 0))) - mu;
                 if (slip) continue;
-                sum += Math.pow(mu1 - mu - pred, 2); n++;
+                sum += StrictMath.pow(mu1 - mu - pred, 2); n++;
             }
             sc[i] = n < 1 ? -1e9 : -sum / n;
         }
@@ -46,7 +46,7 @@ public final class RMachbar4 {
         double[] sc = new double[RK.NPL]; int f = s.f;
         double sv = RK.SIGS * RK.SIGS + 0.03 * 0.03;
         for (int i = 0; i < RK.NPL; i++) for (int k = 0; k < Spuren.TAU.length; k++) {
-            double al = 1 - Math.exp(-1.0 / Spuren.TAU[k]), fk = al / (2 - al);
+            double al = 1 - StrictMath.exp(-1.0 / Spuren.TAU[k]), fk = al / (2 - al);
             double[] t = Arrays.copyOfRange(s.tr, k * f, (k + 1) * f);
             double d = t[12] - (1 - t[8 + i]); sc[i] -= d * d / (sv * fk);
             double p = Math.min(0.5, Math.max(0.02, RK.PMAX * (1 - t[8 + i]))), e = t[11] - p; sc[i] -= e * e / (p * (1 - p) * fk);

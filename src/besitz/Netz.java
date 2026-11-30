@@ -35,7 +35,7 @@ public final class Netz {
             int o = i * nH;
             for (int j = 0; j < nH; j++) h[j] += xi * w1[o + j];
         }
-        for (int j = 0; j < nH; j++) h[j] = Math.tanh(h[j]);
+        for (int j = 0; j < nH; j++) h[j] = StrictMath.tanh(h[j]);
         for (int k = 0; k < nOut; k++) {
             double s = b2[k];
             for (int j = 0; j < nH; j++) s += h[j] * w2[j * nOut + k];
@@ -82,7 +82,7 @@ public final class Netz {
         double sc = 1, nn = Math.sqrt(n2s);
         if (maxNorm > 0 && nn > maxNorm) sc = maxNorm / nn;
         adamT++;
-        double c1 = 1 - Math.pow(0.9, adamT), c2 = 1 - Math.pow(0.999, adamT);
+        double c1 = 1 - StrictMath.pow(0.9, adamT), c2 = 1 - StrictMath.pow(0.999, adamT);
         int o = 0;
         double[][] ps = {w1, b1, w2, b2}, gs = {g1, gb1, g2, gb2};
         for (int k = 0; k < 4; k++) {

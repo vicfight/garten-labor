@@ -83,16 +83,16 @@ public final class RPlaner {
             double hr0 = h[p][r[p]];
             int ae = nach.slip ? rng.nextInt(RK.AKT) : a;
             double lw = 0;
-            if (tieR) { double pp = Math.min(0.999, Math.max(0.001, RK.PMAX * (1 - hr0))); lw += Math.log(nach.slip ? pp : 1 - pp); }
+            if (tieR) { double pp = Math.min(0.999, Math.max(0.001, RK.PMAX * (1 - hr0))); lw += StrictMath.log(nach.slip ? pp : 1 - pp); }
             for (int i = 0; i < RK.NPL; i++) {
                 if (i == c[p]) m[p][i] = Math.min(1, Math.max(0, m[p][i] - RK.VERDUNSTUNG) + (ae == RK.GIESSEN && dan[i] ? RK.WASSER : 0));
                 else m[p][i] = RWelt.clamp(m[p][i] + RK.KAPPA * (RK.MU - m[p][i]) + sig * rng.gauss());
                 h[p][i] += RK.FOLGE * (m[p][i] - h[p][i]);
             }
             double s = tieR ? Math.max(0.02, RK.SIGMAX * (1 - h[p][r[p]])) : 0.03;
-            for (int i = 0; i < RK.NPL; i++) { double d = (nach.ho[i] - h[p][i]) / s; lw += -0.5 * d * d - Math.log(s); }
+            for (int i = 0; i < RK.NPL; i++) { double d = (nach.ho[i] - h[p][i]) / s; lw += -0.5 * d * d - StrictMath.log(s); }
             if (signal && tieR) { double d = (nach.sig - (1 - h[p][r[p]])) / RK.SIGS; lw += -0.5 * d * d; }
-            wt[p] = Math.exp(lw) + 1e-300; sw += wt[p];
+            wt[p] = StrictMath.exp(lw) + 1e-300; sw += wt[p];
         }
         int[] c2 = new int[NPART], r2 = new int[NPART]; double[][] m2 = new double[NPART][], h2 = new double[NPART][];
         double u = rng.nextDouble() / NPART, cum = wt[0] / sw; int j = 0;

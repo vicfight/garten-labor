@@ -54,6 +54,19 @@ public final class RDev {
                 String js = util.Json.schreibe(m); System.out.println(js.length() > 1500 ? js.substring(0, 1500) : js);
                 System.out.printf("%.0f s%n", (System.nanoTime() - t0) / 1e9);
             }
+            case "fest" -> {
+                RK.NPL = 2;
+                for (int k = 0; k < 4; k++) {
+                    double pb = 0, wa = 0; int n = 20;
+                    for (int e = 0; e < n; e++) {
+                        RWelt w = new RWelt(); w.reset(EVAL + e, Bed.R, false); w.setzeRollen(k / 2, k % 2); w.beobachtungNeu();
+                        RPlaner pl = new RPlaner(w, e, true, true, RK.BONUS); double sum = 0;
+                        while (!w.fertig()) { int ac = pl.waehle(w); boolean[] d = RPlaner.daneben(w); w.schritt(ac); sum += w.reward; pl.aktualisiere(d, ac, w); }
+                        pb += sum / n; RWelt v = new RWelt(); v.reset(EVAL + e, Bed.R, false); v.setzeRollen(k / 2, k % 2); double sw = 0; while (!v.fertig()) { v.schritt(RK.WARTEN); sw += v.reward; } wa += sw / n;
+                    }
+                    System.out.printf("Rollen K=P%d,R=P%d: Planer(b) %.1f, Warten %.1f, Abstand %.1f%n", k / 2, k % 2, pb, wa, pb - wa);
+                }
+            }
             default -> { System.out.println("--entwicklung bonus|stat|planer|train N SEED BED"); return 1; }
         }
         return 0;
