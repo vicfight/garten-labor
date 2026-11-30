@@ -33,7 +33,7 @@ public final class RTests {
         RWelt w2 = new RWelt(); w2.kopiereVon(w1); w2.setzeRollen((w1.ctrl + 1) % 3, (w1.regLabel + 2) % 3);
         double[] o1 = new double[RK.OBS], o2 = new double[RK.OBS]; w1.beobachte(o1); w2.beobachte(o2);
         boolean gleich = true; for (int i = 0; i < 8; i++) gleich &= o1[i] == o2[i];
-        check.accept(gleich && o1.length == 12 && o1[11] == o2[11], "Regulation: Beobachtung enthaelt keine Rolleninformation (Positionen gleich bei anderen Rollen)");
+        check.accept(gleich && o1.length == 13 && o1[11] == o2[11], "Regulation: Beobachtung enthaelt keine Rolleninformation (Positionen gleich bei anderen Rollen)");
         // Kontrollpflanze reagiert aufs Giessen, andere nicht
         RWelt k = new RWelt(); k.reset(31, Bed.R, false); k.det = true; k.setzeRollen(0, 1);
         k.ax = 0; k.ay = 0; for (int i = 0; i < 3; i++) { k.px[i] = 3 + i; k.py[i] = 3; }
@@ -58,6 +58,15 @@ public final class RTests {
         }
         check.accept(Math.abs(rate[0] - RK.PMAX * 0.9) < 0.02 && Math.abs(rate[1] - RK.PMAX * 0.1) < 0.02 && Math.abs(rate[2] - RK.PMAX * 0.1) < 0.02, "Regulation: Abrutschrate folgt der Regulationspflanze nur in R (RK0/RB: latente Schaerfe)");
         check.accept(sd[0] > 2.5 * sd[1] && sd[0] > 2.5 * sd[2], "Regulation: Beobachtungsrauschen waechst mit schlechter Regulationspflanze nur in R");
+        // Schaerfesignal: in R folgt es der Regulationspflanze, in RS ist es unabhaengig, Schaerfewirkung bleibt
+        double[] sm = new double[2]; double[] sr = new double[2]; Bed[] b2 = {Bed.R, Bed.RS};
+        for (int b = 0; b < 2; b++) {
+            RWelt x = new RWelt(); double sum = 0; int sl = 0, n = 0;
+            for (int e = 0; e < 100; e++) { x.reset(2000 + e, b2[b], false); x.setzeRollen(1, 1);
+                for (int tk = 0; tk < 30; tk++) { x.h[1] = 0.1; x.m[1] = 0.1; x.hs2 = 0.9; x.ms2 = 0.9; x.schritt(RK.WARTEN); sum += x.sig; if (x.slip) sl++; n++; } }
+            sm[b] = sum / n; sr[b] = sl / (double) n;
+        }
+        check.accept(Math.abs(sm[0] - 0.9) < 0.05 && Math.abs(sm[1] - 0.1) < 0.05 && Math.abs(sr[0] - sr[1]) < 0.02 && sr[1] > 0.2, "Regulation: Schaerfesignal folgt in R der Regulationspflanze, in RS unabhaengig; Abrutschwirkung bleibt in RS");
         // RB-Belohnung: Bonus proportional zur Gesundheit der Regulationspflanze, sonst identisch
         double saved = RK.BONUS; RK.BONUS = 0.7;
         RWelt ra = new RWelt(), rb = new RWelt(); ra.reset(41, Bed.RB, false); rb.laden(ra.speichern()); rb.bed = Bed.R;

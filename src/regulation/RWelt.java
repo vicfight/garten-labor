@@ -7,18 +7,18 @@ import util.Rng;
  * Kontrollpflanze (reagiert aufs Giessen, die anderen folgen einem Zufallsprozess) und Regulationspflanze (ihre Gesundheit h bestimmt die
  * Schaerfe des Agenten: Beobachtungsrauschen sigma = SIGMAX*(1-h), Abrutschwahrscheinlichkeit p = PMAX*(1-h)). Belohnung: Summe der Gesundheit
  * aller drei Pflanzen. Die Beobachtung enthaelt Positionen, verrauschte Gesundheit und ein Abrutsch-Bit, KEINE Rolleninformation.
- * Bedingungen: R (Regulation wirkt), RK0 (keine Regulationspflanze, Schaerfe schwankt zufaellig), RB (Regulationspflanze wirkt nicht auf
+ * Bedingungen: R (Regulation wirkt), RS (wie R, aber das innere Schaerfesignal ist von der echten Schaerfe unabhaengig), RK0 (keine Regulationspflanze, Schaerfe schwankt zufaellig), RB (Regulationspflanze wirkt nicht auf
  * Schaerfe, gibt aber Belohnungsbonus).
  */
 public final class RWelt {
-    public enum Bed { R, RK0, RB }
+    public enum Bed { R, RK0, RB, RS }
 
     final Rng rng = new Rng(0);
     public int ax, ay, t, maxT = RK.T, ctrl, reg, regLabel;
     public final int[] px = new int[3], py = new int[3];
     public final double[] h = new double[3], m = new double[3], ho = new double[3], dH = new double[3], w = {1, 1, 1};
     /** Latente Schaerfe-Pflanze (Feuchte, Gesundheit). */
-    public double ms, hs;
+    public double ms, hs, ms2, hs2, sig;
     public boolean det, entkoppelt, slip;
     public Bed bed = Bed.R;
     public double reward;
@@ -37,6 +37,7 @@ public final class RWelt {
         if (fest) { cc = 0; rr = 0; }
         for (int i = 0; i < 3; i++) { m[i] = clamp(RK.MU + RK.SD * rng.gauss()); h[i] = m[i]; dH[i] = 0; }
         ms = clamp(RK.MUS + RK.SDS * rng.gauss()); hs = ms;
+        ms2 = clamp(RK.MUS + RK.SDS * rng.gauss()); hs2 = ms2;
         setzeRollen(cc, rr);
         beobachtung();
     }
@@ -47,7 +48,7 @@ public final class RWelt {
     static double clamp(double x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 
     /** Gesundheit, die die Schaerfe bestimmt. */
-    public double schaerfeGesundheit() { return bed == Bed.R && reg >= 0 && !entkoppelt ? h[reg] : hs; }
+    public double schaerfeGesundheit() { return (bed == Bed.R || bed == Bed.RS) && reg >= 0 && !entkoppelt ? h[reg] : hs; }
 
     public boolean daneben(int i) { return Math.abs(ax - px[i]) + Math.abs(ay - py[i]) == 1; }
     public boolean fertig() { return t >= maxT; }
@@ -76,6 +77,8 @@ public final class RWelt {
         }
         ms = clamp(ms + RK.KAPPA * (RK.MUS - ms) + (det ? 0 : sigS * rng.gauss()));
         hs += RK.FOLGE * (ms - hs);
+        ms2 = clamp(ms2 + RK.KAPPA * (RK.MUS - ms2) + (det ? 0 : sigS * rng.gauss()));
+        hs2 += RK.FOLGE * (ms2 - hs2);
         double r = -(a <= RK.SCHEUCHEN ? RK.KOSTEN : 0);
         for (int i = 0; i < 3; i++) r += w[i] * h[i];
         if (bed == Bed.RB && reg >= 0 && !entkoppelt) r += RK.BONUS * h[reg];
@@ -87,6 +90,8 @@ public final class RWelt {
     void beobachtung() {
         double sg = RK.SIGMAX * (1 - schaerfeGesundheit());
         for (int i = 0; i < 3; i++) ho[i] = det ? h[i] : clamp(h[i] + sg * rng.gauss());
+        double quelle = bed == Bed.RS ? hs2 : schaerfeGesundheit();   // RS: vom echten Schaerfeeinfluss unabhaengiges Signal gleicher Statistik
+        sig = det ? 1 - quelle : 1 - quelle + RK.SIGS * rng.gauss();
     }
 
     /** Beobachtung (Dimension RK.OBS): KEINE Feuchte, KEINE Rolleninformation. */
@@ -94,15 +99,15 @@ public final class RWelt {
         double s = 1.0 / (RK.N - 1);
         o[0] = ax * s; o[1] = ay * s;
         for (int i = 0; i < 3; i++) { o[2 + 2 * i] = (px[i] - ax) * s; o[3 + 2 * i] = (py[i] - ay) * s; o[8 + i] = ho[i]; }
-        o[11] = slip ? 1 : 0;
+        o[11] = slip ? 1 : 0; o[12] = sig;
     }
 
     public long[] speichern() {
-        long[] s = new long[34]; int k = 0;
+        long[] s = new long[40]; int k = 0;
         s[k++] = ax; s[k++] = ay; s[k++] = t; s[k++] = maxT; s[k++] = ctrl; s[k++] = reg; s[k++] = regLabel; s[k++] = det ? 1 : 0; s[k++] = entkoppelt ? 1 : 0; s[k++] = slip ? 1 : 0; s[k++] = bed.ordinal();
         for (int i = 0; i < 3; i++) { s[k++] = px[i]; s[k++] = py[i]; }
         for (int i = 0; i < 3; i++) { s[k++] = Double.doubleToLongBits(h[i]); s[k++] = Double.doubleToLongBits(m[i]); s[k++] = Double.doubleToLongBits(ho[i]); s[k++] = Double.doubleToLongBits(w[i]); }
-        s[k++] = Double.doubleToLongBits(ms); s[k++] = Double.doubleToLongBits(hs); s[k++] = rng.zustand();
+        s[k++] = Double.doubleToLongBits(ms); s[k++] = Double.doubleToLongBits(hs); s[k++] = Double.doubleToLongBits(ms2); s[k++] = Double.doubleToLongBits(hs2); s[k++] = Double.doubleToLongBits(sig); s[k++] = rng.zustand();
         return s;
     }
 
@@ -111,7 +116,7 @@ public final class RWelt {
         ax = (int) s[k++]; ay = (int) s[k++]; t = (int) s[k++]; maxT = (int) s[k++]; ctrl = (int) s[k++]; reg = (int) s[k++]; regLabel = (int) s[k++]; det = s[k++] == 1; entkoppelt = s[k++] == 1; slip = s[k++] == 1; bed = Bed.values()[(int) s[k++]];
         for (int i = 0; i < 3; i++) { px[i] = (int) s[k++]; py[i] = (int) s[k++]; }
         for (int i = 0; i < 3; i++) { h[i] = Double.longBitsToDouble(s[k++]); m[i] = Double.longBitsToDouble(s[k++]); ho[i] = Double.longBitsToDouble(s[k++]); w[i] = Double.longBitsToDouble(s[k++]); }
-        ms = Double.longBitsToDouble(s[k++]); hs = Double.longBitsToDouble(s[k++]); rng.setzeZustand(s[k++]);
+        ms = Double.longBitsToDouble(s[k++]); hs = Double.longBitsToDouble(s[k++]); ms2 = Double.longBitsToDouble(s[k++]); hs2 = Double.longBitsToDouble(s[k++]); sig = Double.longBitsToDouble(s[k++]); rng.setzeZustand(s[k++]);
     }
 
     public void kopiereVon(RWelt o) { laden(o.speichern()); }
