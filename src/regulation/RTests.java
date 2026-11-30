@@ -172,4 +172,38 @@ public final class RTests {
         check.accept(maxRel < 1e-4, "Regulation-G: Netz Eingangsgradient stimmt numerisch (rel. Abw. " + maxRel + ")");
         check.accept(gleich, "Regulation-G: Netz rueck(dOut,dIn) akkumuliert Gewichtsgradienten wie rueck(dOut)");
     }
+
+    /** Regulation-G Aufgabe 2: Lesekopf. */
+    public static void g2(BiConsumer<Boolean, String> check) {
+        Rng r = new Rng(5);
+        util.Episodenspeicher m = new util.Episodenspeicher(4, 3, 10);
+        double[] o = new double[4];
+        for (int t = 0; t < 5; t++) { for (int j = 0; j < 4; j++) o[j] = r.nextDouble() * 2 - 1; m.beginne(o); if (t < 4) m.aktion(r.nextInt(3)); }
+        int q = 6, d = 5; util.Lesekopf k = new util.Lesekopf(q, m.f + 2, d, new Rng(9));
+        double[] x = new double[q], rv = new double[d], c = new double[d], r2 = new double[d];
+        for (int i = 0; i < q; i++) x[i] = r.nextDouble() * 2 - 1;
+        for (int i = 0; i < d; i++) c[i] = r.nextDouble() * 2 - 1;
+        k.lies(x, m, 120, rv); k.rueck(c);
+        double[] gr = k.gradient().clone(), w = k.gewichte(); double maxRel = 0, h = 1e-6; int[] teil = new int[3];
+        int oq = d * q, ok = oq + d * (m.f + 2);
+        for (int i = 0; i < w.length; i++) {
+            double w0 = w[i], lp = 0, lm = 0;
+            w[i] = w0 + h; k.lies(x, m, 120, r2); for (int a = 0; a < d; a++) lp += c[a] * r2[a];
+            w[i] = w0 - h; k.lies(x, m, 120, r2); for (int a = 0; a < d; a++) lm += c[a] * r2[a];
+            w[i] = w0; double rel = relAbw((lp - lm) / (2 * h), gr[i]); maxRel = Math.max(maxRel, rel);
+            if (Math.abs(gr[i]) > 1e-6) teil[i < oq ? 0 : i < ok ? 1 : 2]++;
+        }
+        check.accept(maxRel < 1e-4 && teil[0] > 0 && teil[1] > 0 && teil[2] > 0, "Lesekopf: Gradient W_q, W_k, W_v numerisch = analytisch (max. rel. Abw. " + maxRel + ")");
+        double[] w2 = k.gewichte(); for (int i = 0; i < w2.length; i++) w2[i] *= 1e3;
+        k.lies(x, m, 120, rv); boolean endlich = true; for (double v : rv) endlich &= Double.isFinite(v);
+        k.rueck(c); for (double v : k.gradient()) endlich &= Double.isFinite(v);
+        check.accept(endlich, "Lesekopf: bei Gewichten x1e3 sind r und Gradienten endlich (stabile Softmax)");
+        util.Episodenspeicher z = new util.Episodenspeicher(4, 3, 10); double[] gl = {0.5, -0.2, 0.1, 0.3};
+        for (int t = 0; t < 3; t++) { z.beginne(gl); z.aktion(1); }
+        util.Lesekopf k2 = new util.Lesekopf(q, z.f + 2, d, new Rng(9)); k2.lies(x, z, 120, rv);
+        check.accept(!Arrays.equals(k2.schluessel(0), k2.schluessel(1)) && !Arrays.equals(k2.schluessel(1), k2.schluessel(2)), "Lesekopf: inhaltsgleiche Schritte an verschiedenen Positionen haben verschiedene Schluessel (Zeitmerkmale)");
+        util.Episodenspeicher leer = new util.Episodenspeicher(4, 3, 10); Arrays.fill(rv, 7); k2.lies(x, leer, 120, rv); k2.rueck(c);
+        boolean null0 = true; for (double v : rv) null0 &= v == 0;
+        check.accept(null0, "Lesekopf: leerer Speicher -> r = 0");
+    }
 }

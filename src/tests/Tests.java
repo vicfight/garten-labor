@@ -42,6 +42,7 @@ public final class Tests {
         regulation.RTests.kerne(Tests::check);
         regulation.RTests.gedaechtnis(Tests::check);
         regulation.RTests.g1(Tests::check);
+        regulation.RTests.g2(Tests::check);
         System.out.println(fehler == 0 ? "TESTS OK: " + ok + " Pruefungen bestanden, 0 Fehler" : "TESTS FEHLGESCHLAGEN: " + fehler + " Fehler, " + ok + " bestanden");
         System.exit(fehler == 0 ? 0 : 1);
     }
