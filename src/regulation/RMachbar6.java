@@ -16,7 +16,7 @@ import java.util.*;
 public final class RMachbar6 {
     private RMachbar6() {}
 
-    static final Bed[] BEDS = {Bed.RN, Bed.RT, Bed.RA, Bed.RO};
+    static final Bed[] BEDS = {Bed.RN, Bed.RT, Bed.RA, Bed.RO, Bed.R, Bed.RS};
 
     /** Rauschschaetzer aus 2. Differenzen der beobachteten Gesundheit (5 Takte, alle Pflanzen, Median). */
     static double sigmaDach(Spuren s) {
@@ -28,7 +28,7 @@ public final class RMachbar6 {
     }
 
     static int regTipp(Spuren s, Bed bed, Rng r) {
-        boolean slip = bed == Bed.RN || bed == Bed.RA, noise = bed == Bed.RN || bed == Bed.RO, sig = bed != Bed.RN;
+        boolean slip = bed != Bed.RT && bed != Bed.RO, noise = bed != Bed.RT && bed != Bed.RA, sig = bed != Bed.RN && bed != Bed.RS;   // R (=RW): alles; RS (=RZ): Signal unabhaengig, daher ungenutzt
         double[] sc = new double[RK.NPL]; int f = s.f; double sv = RK.SIGS * RK.SIGS + 0.03 * 0.03, sd = noise ? sigmaDach(s) : 0;
         for (int i = 0; i < RK.NPL; i++) {
             for (int k = 0; k < Spuren.TAU.length; k++) {
@@ -63,9 +63,9 @@ public final class RMachbar6 {
             for (int k = 0; k < 4; k++) {
                 double c = okC[k] / (double) nC[k], r = okR[k] / (double) nR[k]; ok &= c >= RMachbar.SCHWELLE && r >= RMachbar.SCHWELLE;
                 System.out.printf("%s %s: Kontrolle %.3f, Kopplung %.3f%n", bed, namen[k], c, r);
-                Map<String, Object> m = new LinkedHashMap<>(); m.put("rollen", namen[k]); m.put("regelKontrolle", c); m.put("regelKopplung", r); m.put("nKontrolle", nC[k]); m.put("nKopplung", nR[k]); tab.add(m);
+                Map<String, Object> m = new LinkedHashMap<>(); m.put("rollen", namen[k]); m.put("regelKontrolle", c); m.put("regelKopplung", r); m.put("regelRegulation", r); m.put("nKontrolle", nC[k]); m.put("nKopplung", nR[k]); tab.add(m);
             }
-            Map<String, Object> b = new LinkedHashMap<>(); b.put("jeRollenkombination", tab); b.put("bestanden", ok); bs.put(bed.name(), b); alle &= ok;
+            Map<String, Object> b = new LinkedHashMap<>(); b.put("jeRollenkombination", tab); b.put("bestanden", ok); bs.put(bed == Bed.R ? "RW" : bed == Bed.RS ? "RZ" : bed.name(), b); alle &= ok;
             System.out.println(bed + (ok ? ": bestanden" : ": NICHT bestanden (<90 %), nicht angepasst"));
         }
         out.put("eingang", "wie v4/v5: aktueller Takt + letzte 4 Takte roh + Spuren tau 4, 16, 48; zwei Pflanzen; je Rollenkombination 200 Episoden zu 120 Takten");
