@@ -1,0 +1,93 @@
+{
+ "name": "Kontrollierbarkeitsprobe, Versuch 2 - Kriterien (eingefroren)",
+ "netze": 20,
+ "bedingungen": [
+  "B",
+  "K1",
+  "K2",
+  "K4"
+ ],
+ "explorativ": "K5 (B-Netze, Probe mit zwei unkontrollierbaren Pflanzen; nur M1) wird mitgerechnet, geht nicht in ein Urteil ein",
+ "laeufe": {
+  "lauf1": {
+   "seeds": "70000-70019"
+  },
+  "lauf2": {
+   "seeds": "70100-70119",
+   "hinweis": "Wiederholung, vorab festgelegt; beide Laeufe werden vollstaendig durchgefuehrt und ausgewertet, unabhaengig voneinander; kein weiterer Lauf"
+  }
+ },
+ "einheit": "Netz ist die statistische Einheit; Intervalle: 95-%-Bootstrap (2000 Ziehungen, fester Bootstrap-Seed) bzw. Clopper-Pearson zweiseitig 95 %",
+ "fenster": 24,
+ "trainingsmaximumEpisoden": 20000,
+ "lernkriterium": {
+  "regel": "Median (ueber Netze) von Leistung/Planer (b) in B >= 0,67",
+  "schwelle": 0.67,
+  "hinweis": "vorlaeufige technische Mindestanforderung, kein wissenschaftlich begruendeter Grenzwert (Pilot-2-Untergrenze 0,67)"
+ },
+ "m1": {
+  "regel": "erfuellt, wenn ALLE gelten",
+  "teile": [
+   "untere 95-%-Grenze des Z-Medians in B > 1,29",
+   "untere 95-%-Grenze des Medians der absoluten Empfindlichkeit der gekoppelten Pflanze in B > 0,0084",
+   "Holm-korrigierte einseitige Permutationstests (10000 Permutationen, Familie der 3 Tests) log Z: B > K1, B > K2, B > K4, jeweils p < 0,05"
+  ],
+  "zSchwelle": 1.29,
+  "sSchwelle": 0.0084,
+  "alpha": 0.05,
+  "sockel": "Z=(S_gek+s)/(S_ungek+s), s=0,00028 (1 % der typischen |dH| 0,028, vor dem Pilot festgelegt)",
+  "herkunftSchwellen": "95. Perzentil aus K1 und K4 im Pilot 2 (Seeds 3000-3019)"
+ },
+ "m2": {
+  "regel": "erfuellt, wenn die untere 95-%-Grenze (Clopper-Pearson, ueber Netze) der Umlernquote in B ueber der oberen 95-%-Grenze der Fehlalarmquote im Scheintausch (ebenfalls B-Netze) liegt",
+  "umlernen": "Tausch bei Takt 60; Erfolg = Z ueber die neue Zuordnung > 2 innerhalb von 300 Takten nach dem Tausch, mindestens 50 Takte ununterbrochen",
+  "berichtet": [
+   "Umlernquote",
+   "Umlernzeit",
+   "Nachhall"
+  ],
+  "zielaenderung": "Das Ziel von M2 wurde nach dem Pilot geaendert von 'die Mehrheit lernt um' (80-%-Marke) zu 'Umlernen ist zuverlaessig nachweisbar'. Die fruehere 80-%-Marke bleibt als spaeteres Entwicklungsziel dokumentiert."
+ },
+ "haltepunkt": "'Kontrollierbarkeit gelernt' (Versuch 2) bestanden nur, wenn Lernkriterium, M1 und M2 in BEIDEN Laeufen erfuellt sind",
+ "poweranalyse": {
+  "methode": "Bootstrap-Ziehung von N Netzen je Bedingung (B, K1, K2, K4) aus den Pilot-2-Rohdaten, 300 Wiederholungen; M1: alle Teilkriterien gemeinsam (Permutationstests 1000, Holm ueber 3 Tests); M2: Clopper-Pearson zweiseitig 95 %. Einschraenkung: Die Fehlalarmquote im Pilot war 0 von 20; die Simulation zieht daraus nur Nullen.",
+  "pilotErfolgsquoteM2": 0.55,
+  "pilotFehlalarmM2": 0.0,
+  "tabelle": [
+   {
+    "N": 20,
+    "powerM1": 0.9966666666666667,
+    "powerM2": 0.9533333333333334,
+    "powerBeide": 0.95
+   },
+   {
+    "N": 25,
+    "powerM1": 0.9966666666666667,
+    "powerM2": 0.9966666666666667,
+    "powerBeide": 0.9933333333333333
+   },
+   {
+    "N": 30,
+    "powerM1": 1.0,
+    "powerM2": 0.9966666666666667,
+    "powerBeide": 0.9966666666666667
+   },
+   {
+    "N": 35,
+    "powerM1": 1.0,
+    "powerM2": 1.0,
+    "powerBeide": 1.0
+   },
+   {
+    "N": 40,
+    "powerM1": 1.0,
+    "powerM2": 1.0,
+    "powerBeide": 1.0
+   }
+  ],
+  "N": 20,
+  "hinweis": "N = kleinstes N mit Power >= 0,9 fuer M1 und M2, mindestens 20"
+ },
+ "konfigPruefsumme": "c301f1c440b34c14261304516848a4c2f6b57ec448d9b6730cf0e8fa6b2cf095",
+ "gesperrt": "M3 und K3 entfallen in Versuch 2 (vertagt)"
+}
