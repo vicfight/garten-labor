@@ -76,3 +76,13 @@ Abgestufte Referenzen (alle "ungültig", weil auf RefFenster aufbauend und Kontr
 - Revision ist als Abfragesituation operationalisiert (zwei Takte Vorlauf), nicht als echte mehrstufige Handlungsfolge; Agent steht im Labor fest (`festePosition`).
 - Die Weltregeln der Hinweise sind simpel (Regel gilt umgekehrt/verboten); Lampen werden in der Pflanzen-Belohnung verbucht.
 - Der Regelagent ignoriert Hinweise (viele Verstöße sind gewollt sichtbar).
+
+## Kontrollierbarkeitsprobe (`src/besitz/`, Pilot – nicht bestätigend)
+Kleines, eigenes Experiment (Messlabor unberührt). Frage: Bildet ein Agent, der nur für Gartenpflege belohnt wird, von selbst eine Unterscheidung zwischen "Veränderungen, die ich verursache" und "Veränderungen, die von allein passieren" aus, und wandert sie mit, wenn die Kontrollierbarkeit heimlich vertauscht wird? Es wird nichts über Erleben, Bewusstsein oder ein "Ich" behauptet; bekanntes Gebiet (Lernen von Kontrollierbarkeit).
+- Welt `BesitzWelt` (7×7, zwei gleich aussehende Pflanzen, Feuchte und Kopplung verdeckt, Vogel je Pflanze, 7 Aktionen). Ungekoppelte Pflanze: Zufallsprozess mit Konstanten aus `Konfig`.
+- Agent: Vorwärtsmodell (MLP, überwacht, Gesundheitsänderung beider Pflanzen) und Actor-Critic (einstufiges TD) auf demselben Eingang (aktuelle Beobachtung + Fenster der letzten 5 Beobachtungen/Aktionen). Belohnung nur aus der Welt.
+- Planer (a) voller Wissensstand (Wertiteration, Raster 0,025); Planer (b) gleiche Beobachtungen und Vorwissen (Partikelfilter über Kopplung und Feuchte, QMDP). Beide ignorieren Vögel. Für M3: vollständige Suche (Horizont 8) bzw. Mischung über beide Kopplungshypothesen.
+- Messgrößen: M1 Z = (S_gek + s)/(S_ungek + s), s = 1 % der typischen Gesundheitsänderung (`Konfig.SOCKEL`); M2 Tausch bei Takt 60, 300 Takte Beobachtung, Erfolg = Z > 2 mindestens 50 Takte durchgehend; M3 Bevorzugung in Standardszenen (explorativ, nicht im Haltepunkt); K1–K5.
+- Befehle: `./run.sh besitz --entwicklung [--seeds N]` (Seeds 1000–1009), `./run.sh besitz --pilot` (Seeds 2000–2019, schreibt `besitz/pilot.json`, `besitz/pilot-roh.json`, ca. 23 min auf 2 Kernen).
+- Stand: Kriterien NICHT eingefroren, kein Messlauf; Messseeds 70000–70019 nicht benutzt. Ansicht "Kontrollierbarkeitsprobe" in `run.sh export` (gekennzeichnet "Pilot – nicht bestätigend").
+- Offen: nach Geschichte gepaarte M3-Testfälle nicht umgesetzt; Planer ignorieren Vögel; Lernkurve steigt bei 12000 Episoden noch.

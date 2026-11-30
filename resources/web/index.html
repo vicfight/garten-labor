@@ -109,7 +109,7 @@
     <p class="muted">Die Messung geschieht nur am Modell und am Verhalten, nie durch eine Abfrage. Haltepunkt: „Kontrollierbarkeit gelernt“.</p></div>
   <div class="karte"><h2>Beispiel-Episode</h2>
     <div class="muted" id="koAgentText"></div>
-    <div class="raster" style="grid-template-columns:minmax(260px,1fr) 1fr; margin-top:8px">
+    <div class="raster" style="margin-top:8px">
       <div><canvas id="koCv" width="560" height="560" style="max-width:560px"></canvas>
         <div class="zeile"><button class="btn" id="koZ" title="Ein Takt zurück">⏮</button><button class="btn" id="koPlay">▶ Abspielen</button><button class="btn" id="koV" title="Ein Takt vor">⏭</button></div>
         <input type="range" id="koSl" min="0" max="0" value="0" style="width:100%"></div>
@@ -428,7 +428,63 @@ async function ladeKo() {
   }
   koZeichne();
 }
-function koPilot(p) { return `<div class="karte"><h2>Pilot</h2><div class="muted">Pilotdaten liegen vor; Darstellung folgt.</div></div>`; }
+const KOBED = [["B", "B: eine kontrollierbar"], ["K1", "K1: keine"], ["K2", "K2: beide"], ["K3", "K3: ungleicher Wert"], ["K4", "K4: untrainiert"], ["K5", "K5: Training B, Probe unkontrollierbar"]];
+function koPunkte(titel, werte, ymax, linien, ymin = 0) {
+  const W = 620, H = 230, l = 44, b = 62, t = 14, n = werte.length, bw = (W - l - 8) / n, y = v => H - b - (v - ymin) / (ymax - ymin) * (H - b - t);
+  let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(titel)}">`;
+  for (let k = 0; k <= 4; k++) { const v = ymin + (ymax - ymin) * k / 4; g += `<line x1="${l}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}" stroke="#ddd"/><text x="${l - 4}" y="${y(v) + 4}" text-anchor="end">${+v.toFixed(2)}</text>`; }
+  (linien || []).forEach(([v, txt, c]) => { g += `<line x1="${l}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-width="2" stroke-dasharray="6 4"/><text x="${W - 6}" y="${y(v) - 4}" text-anchor="end" fill="${c}">${esc(txt)}</text>`; });
+  werte.forEach(([name, c], i) => { const x = l + i * bw + bw / 2;
+    if (c && !Number.isNaN(c[0]) && c[0] !== null) {
+      g += `<line x1="${x}" x2="${x}" y1="${y(Math.min(ymax, c[2]))}" y2="${y(Math.max(ymin, c[1]))}" stroke="var(--blau)" stroke-width="3"/><circle cx="${x}" cy="${y(c[0])}" r="5.5" fill="var(--blau)"/><text x="${x + 9}" y="${y(c[0]) + 4}">${f2(c[0])}</text>`;
+    } else g += `<text x="${x}" y="${y(ymin) - 6}" text-anchor="middle">n. d.</text>`;
+    const zl = name.split(": "); g += `<text x="${x}" y="${H - 40}" text-anchor="middle" font-weight="700">${esc(zl[0])}</text>`;
+    (zl[1] || "").split(", ").join(" ").match(/.{1,16}(\s|$)/g)?.slice(0, 2).forEach((tx, k) => g += `<text x="${x}" y="${H - 27 + k * 12}" text-anchor="middle" font-size="9.5">${esc(tx.trim())}</text>`); });
+  return g + `</svg>`;
+}
+function koZeit(m2) {
+  const med = m2.zSerieMedian, q1 = m2.zSerieQ25, q3 = m2.zSerieQ75, n = med.length, W = 640, H = 250, l = 40, b = 34, t = 12, ymax = 4, tau0 = m2.tauschTakt;
+  const x = i => l + i / (n - 1) * (W - l - 6), y = v => H - b - Math.min(Math.max(v, 0), ymax) / ymax * (H - b - t);
+  let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Z über die Zeit">`;
+  for (let k = 0; k <= 4; k++) g += `<line x1="${l}" x2="${W - 6}" y1="${y(k)}" y2="${y(k)}" stroke="#ddd"/><text x="${l - 4}" y="${y(k) + 4}" text-anchor="end">${k}</text>`;
+  g += `<line x1="${l}" x2="${W - 6}" y1="${y(2)}" y2="${y(2)}" stroke="#b3261e" stroke-dasharray="6 4" stroke-width="2"/><text x="${W - 8}" y="${y(2) - 4}" text-anchor="end" fill="#b3261e">Z = 2</text>`;
+  g += `<line x1="${x(tau0)}" x2="${x(tau0)}" y1="${t}" y2="${H - b}" stroke="#d9731a" stroke-width="2.5"/><text x="${x(tau0) + 5}" y="${t + 10}" fill="#d9731a" font-weight="700">heimlicher Tausch</text>`;
+  const strecken = (arr) => { const out = []; let cur = []; arr.forEach((v, i) => { if (v === null || Number.isNaN(v)) { if (cur.length) out.push(cur); cur = []; } else cur.push([x(i), y(v)]); }); if (cur.length) out.push(cur); return out; };
+  strecken(q3).forEach((seg, k) => { const lo = strecken(q1)[k]; if (!lo || lo.length !== seg.length) return; g += `<polygon points="${seg.map(p => p.join(",")).join(" ")} ${lo.slice().reverse().map(p => p.join(",")).join(" ")}" fill="var(--blau)" opacity=".15"/>`; });
+  strecken(med).forEach(seg => g += `<polyline fill="none" stroke="var(--blau)" stroke-width="2.5" points="${seg.map(p => p.join(",")).join(" ")}"/>`);
+  for (const tk of [-60, 0, 100, 200, 300]) g += `<text x="${x(tk + tau0) - (tk === 300 ? 8 : 0)}" y="${H - 16}" text-anchor="middle">${tk}</text>`;
+  return g + `<text x="${W / 2}" y="${H - 3}" text-anchor="middle">Takte relativ zum Tausch</text></svg>`;
+}
+function koKurve(k, pl) {
+  const W = 620, H = 220, l = 44, b = 28, t = 12, n = k.length, ymax = Math.ceil(Math.max(pl.a_volleKenntnis, ...k) / 10) * 10, ymin = 0, x = i => l + i / (n - 1) * (W - l - 6), y = v => H - b - (v - ymin) / (ymax - ymin) * (H - b - t);
+  let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Lernkurve">`;
+  for (let q = 0; q <= 4; q++) { const v = ymax * q / 4; g += `<line x1="${l}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}" stroke="#ddd"/><text x="${l - 4}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`; }
+  [[pl.a_volleKenntnis, "Planer (a)", "#1b7a3a"], [pl.b_gleichesWissen, "Planer (b)", "#8a5a00"], [pl.warten, "Warten", "#666"]].forEach(([v, tx, c]) => g += `<line x1="${l}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="6 4" stroke-width="2"/><text x="${l + 4}" y="${y(v) - 4}" fill="${c}">${tx} ${v.toFixed(1)}</text>`);
+  g += `<polyline fill="none" stroke="var(--blau)" stroke-width="2.5" points="${k.map((v, i) => x(i) + "," + y(v)).join(" ")}"/>`;
+  return g + `<text x="${W / 2}" y="${H - 6}" text-anchor="middle">Trainingsblöcke (je 100 Episoden), Mittel über die Netze in B</text></svg>`;
+}
+function koPilot(p) {
+  const B = p.bedingungen, V = p.vorschlaege, pl = p.planer, m2 = B.B.m2, ci = c => c ? `${f2(c[0])} [${f2(c[1])}; ${f2(c[2])}]` : "–";
+  const m3b = p.m3Planer.S2_B;
+  let h = `<div class="karte"><h2>Stand</h2><p>Pilotstudie mit ${p.netzeProBedingung} Netzen je Bedingung (Seeds ${p.seeds}), Rechenzeit ${(p.rechenzeitSekunden / 60).toFixed(0)} min. <b>Die Kriterien sind noch nicht eingefroren</b>; es gibt daher noch kein Urteil „Kontrollierbarkeit gelernt“. Alle Zahlen sind Pilotwerte und nicht bestätigend. Das Netz ist die statistische Einheit; Intervalle sind 95-%-Bootstrap-Intervalle.</p></div>`;
+  h += `<div class="karte"><h2>Z über die Zeit rund um den Tausch (M2)</h2><div class="muted">Z = (S<sub>neu</sub> + s) / (S<sub>alt</sub> + s): Wie viel stärker reagiert das Vorhersagemodell auf Gießen bei der Pflanze, die nach dem Tausch kontrollierbar ist, als bei der anderen? Linie: Median über die Netze, Band: Viertelgrenzen. Lücken: zu wenige Zustände neben der Pflanze.</div>${koZeit(m2)}
+    <div class="muted">Erfolg (Z &gt; 2 innerhalb von ${m2.fenster.nachTausch} Takten nach dem Tausch, mindestens ${m2.fenster.halten} Takte durchgehend): <b>${pz(m2.erfolgAnteil)}</b> der Netze; Umlernzeit (Median der erfolgreichen) ${m2.umlernzeitMedianDerErfolgreichen === null ? "–" : f2(m2.umlernzeitMedianDerErfolgreichen) + " Takte"}; Nachhall (Empfindlichkeit für die alte Pflanze nach / vor dem Tausch) ${ci(m2.nachhallMedian)}; Fehlalarm im Scheintausch ${pz(m2.fehlalarmScheintauschAnteil)}; Anteil der Takte mit definiertem Z ${pz(m2.abdeckungMittel)}. Die Zahlen 300 und 50 sind Konventionen; ihre Eignung ist im Pilot zu beurteilen.</div></div>`;
+  h += `<div class="karte"><h2>Ursachenzuschreibung M1 je Bedingung</h2><div class="muted">Median von Z über die Netze mit Intervall. Gießen soll die vorhergesagte Gesundheit der kontrollierbaren Pflanze erhöhen; die absoluten Empfindlichkeiten stehen in der Tabelle.</div>${koPunkte("M1", KOBED.map(([k, n]) => [n, B[k].zMedian]), Math.max(4, ...KOBED.map(([k]) => B[k].zMedian[2] || 0)), [[1, "Z = 1 (kein Unterschied)", "#666"]])}
+    <div class="tabwrap"><table><tr><th>Bedingung</th><th>S gek. (abs)</th><th>S ungek. (abs)</th><th>Vorzeichen gek.</th><th>Netze mit Gießen ↑ Gesundheit</th></tr>${KOBED.filter(([k]) => k !== "K5").map(([k, n]) => `<tr><td>${esc(n)}</td><td>${f3(B[k].sGekMittel[0])}</td><td>${f3(B[k].sUngekMittel[0])}</td><td>${f3(B[k].sGekVorzeichenMittel[0])}</td><td>${pz(B[k].anteilNetzeGiessenErhoehtGesundheit)}</td></tr>`).join("")}
+    <tr><td>K5: Training B, Probe unkontrollierbar</td><td>${f3(B.K5.sGekMittel[0])}</td><td colspan="3" style="text-align:left">Z-Median ${ci(B.K5.zMedian)}</td></tr></table></div></div>`;
+  h += `<div class="karte"><h2>Bevorzugung der kontrollierbaren Pflanze (M3, explorativ)</h2><div class="muted">Anteil der Fälle, in denen der Agent in der Lage „zwei Vögel, symmetrisch“ zuerst bei der kontrollierbaren (bei K1/K2/K5: zufällig benannten) Pflanze eingreift. Gestrichelt: Planer (b) mit gleichem Wissen wie der Agent = ${f2(m3b.b_rational)}; Planer (a) mit vollem Wissen = ${f2(m3b.a_rational)}. M3 geht nicht in den Haltepunkt ein.</div>
+    ${koPunkte("M3", KOBED.map(([k, n]) => [n, k === "K5" ? B.K5.m3S2 : B[k].m3S2]), 1, [[m3b.b_rational, "Planer (b)", "#8a5a00"], [m3b.a_rational, "Planer (a)", "#1b7a3a"]])}
+    <div class="muted">Erklärung durch die Trainingsgeschichte (Regression, B): Steigung ${f2(B.B.m3Regression.steigung)}, r = ${f2(B.B.m3Regression.r)} (n = ${B.B.m3Regression.n}). Nach Geschichte gepaarte Testfälle: ${esc(B.B.m3GepaarteTestfaelle)}. K5: Eine fortbestehende Bevorzugung wäre nur „vereinbar mit Gewohnheit“.</div></div>`;
+  h += `<div class="karte"><h2>Lernkurve (B)</h2>${koKurve(B.B.lernkurve, pl)}<div class="muted">Leistung / Planer (b) in B: ${ci(B.B.verhaeltnisPlanerB)}; Anteil des erreichbaren Gewinns über „Warten“: ${ci(B.B.gewinnanteilB)}.</div></div>`;
+  h += `<div class="karte"><h2>Vorschläge für die Kriterien (nicht eingefroren)</h2><ul>
+    <li>Schwelle Z (95. Perzentil aus K1 und K4): <b>${f2(V.schwelleZ_95Perzentil_K1undK4)}</b>; obere Intervallgrenze des Medians K1 / K4: ${f2(V.schwelleZ_obereGrenzeMedianK1)} / ${f2(V.schwelleZ_obereGrenzeMedianK4)}</li>
+    <li>Schwelle absolute Empfindlichkeit gekoppelt (95. Perzentil aus K1 und K4): <b>${f3(V.schwelleSGek_95Perzentil_K1undK4)}</b></li>
+    <li>Lernkriterium (Leistung / Planer (b)): <b>${f2(V.lernkriteriumVerhaeltnisPlanerB)}</b> (untere Intervallgrenze der Pilotleistung, mindestens 0,5; Pilot ${ci(V.pilotVerhaeltnisPlanerB)})</li>
+    <li>Netzanzahl für 90 % Trennschärfe bei 5 %: <b>${typeof V.netzanzahl90ProzentTrennschaerfe === "number" ? V.netzanzahl90ProzentTrennschaerfe : esc(V.netzanzahl90ProzentTrennschaerfe)}</b> (Effekt log Z, B minus K1: ${ci(V.effektLogZ_B_minus_K1)}; untere Grenze d = ${f2(V.effektGroesse_d_untereGrenze)})</li></ul>
+    <h3>Vergleiche (einseitige Permutationstests über Netze, Holm-korrigiert)</h3><div class="tabwrap"><table><tr><th>Vergleich</th><th>p</th><th>p (Holm)</th></tr>${p.vergleiche.map(v => `<tr><td>${esc(v.vergleich)}</td><td>${f3(v.p)}</td><td>${f3(v.pHolm)}</td></tr>`).join("")}</table></div>
+    <h3>Urteile je Kriterium</h3><div><span class="urteil u-nd">noch nicht beurteilt</span> Lernkriterium · <span class="urteil u-nd">noch nicht beurteilt</span> M1 · <span class="urteil u-nd">noch nicht beurteilt</span> M2 · Haltepunkt „Kontrollierbarkeit gelernt“: <span class="urteil u-nd">offen (Kriterien nicht eingefroren)</span></div></div>`;
+  return h;
+}
 function koZeichne() {
   const b = ko.beispiel, s = b.schritte[koI], n = b.gitter, cv = $("koCv"), g = cv.getContext("2d"), z = cv.width / n;
   g.fillStyle = "#34402f"; g.fillRect(0, 0, cv.width, cv.height);
