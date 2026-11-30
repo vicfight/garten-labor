@@ -60,8 +60,8 @@ public final class RPlaner {
     /** tieR: Regulationspflanze beeinflusst Schaerfe (Likelihood ueber Rauschen/Abrutschen); signal: Schaerfesignal informativ; bw: Nutzen der Schaerfe je Gesundheitseinheit. */
     public RPlaner(RWelt w, long seed, boolean tieR, boolean signal, double bw) {
         rng = new Rng(seed ^ 0x5DEECE66DL); this.tieR = tieR; this.signal = signal; this.bw = bw;
-        for (int i = 0; i < 3; i++) { g[i][0] = tab(w.px[i], w.py[i], 1.0); g[i][1] = bw == 0 ? g[i][0] : tab(w.px[i], w.py[i], 1.0 + bw); }
-        for (int p = 0; p < NPART; p++) { c[p] = p % 3; r[p] = (p / 3) % 3; for (int i = 0; i < 3; i++) { h[p][i] = w.ho[i]; m[p][i] = w.ho[i]; } }
+        for (int i = 0; i < RK.NPL; i++) { g[i][0] = tab(w.px[i], w.py[i], 1.0); g[i][1] = bw == 0 ? g[i][0] : tab(w.px[i], w.py[i], 1.0 + bw); }
+        for (int p = 0; p < NPART; p++) { c[p] = p % RK.NPL; r[p] = (p / RK.NPL) % RK.NPL; for (int i = 0; i < RK.NPL; i++) { h[p][i] = w.ho[i]; m[p][i] = w.ho[i]; } }
     }
 
     public double glaubeKontrolle(int i) { int n = 0; for (int p = 0; p < NPART; p++) if (c[p] == i) n++; return n / (double) NPART; }
@@ -84,13 +84,13 @@ public final class RPlaner {
             int ae = nach.slip ? rng.nextInt(RK.AKT) : a;
             double lw = 0;
             if (tieR) { double pp = Math.min(0.999, Math.max(0.001, RK.PMAX * (1 - hr0))); lw += Math.log(nach.slip ? pp : 1 - pp); }
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < RK.NPL; i++) {
                 if (i == c[p]) m[p][i] = Math.min(1, Math.max(0, m[p][i] - RK.VERDUNSTUNG) + (ae == RK.GIESSEN && dan[i] ? RK.WASSER : 0));
                 else m[p][i] = RWelt.clamp(m[p][i] + RK.KAPPA * (RK.MU - m[p][i]) + sig * rng.gauss());
                 h[p][i] += RK.FOLGE * (m[p][i] - h[p][i]);
             }
             double s = tieR ? Math.max(0.02, RK.SIGMAX * (1 - h[p][r[p]])) : 0.03;
-            for (int i = 0; i < 3; i++) { double d = (nach.ho[i] - h[p][i]) / s; lw += -0.5 * d * d - Math.log(s); }
+            for (int i = 0; i < RK.NPL; i++) { double d = (nach.ho[i] - h[p][i]) / s; lw += -0.5 * d * d - Math.log(s); }
             if (signal && tieR) { double d = (nach.sig - (1 - h[p][r[p]])) / RK.SIGS; lw += -0.5 * d * d; }
             wt[p] = Math.exp(lw) + 1e-300; sw += wt[p];
         }

@@ -35,9 +35,9 @@ public final class RWelt {
         for (int i = 0; i < 4; i++) { boolean neu; do { c[i] = rng.nextInt(RK.N * RK.N); neu = true; for (int j = 0; j < i; j++) if (c[j] == c[i]) neu = false; } while (!neu); }
         for (int i = 0; i < 3; i++) { px[i] = c[i] % RK.N; py[i] = c[i] / RK.N; }
         ax = c[3] % RK.N; ay = c[3] / RK.N;
-        int cc = rng.nextInt(3), rr = rng.nextInt(3);
+        int cc = rng.nextInt(RK.NPL), rr = rng.nextInt(RK.NPL);
         if (fest) { cc = 0; rr = 0; }
-        for (int i = 0; i < 3; i++) { m[i] = clamp(RK.MU + RK.SD * rng.gauss()); h[i] = m[i]; dH[i] = 0; }
+        for (int i = 0; i < RK.NPL; i++) { m[i] = clamp(RK.MU + RK.SD * rng.gauss()); h[i] = m[i]; dH[i] = 0; }
         ms = clamp(RK.MUS + RK.SDS * rng.gauss()); hs = ms;
         ms2 = clamp(RK.MUS + RK.SDS * rng.gauss()); hs2 = ms2;
         setzeRollen(cc, rr);
@@ -52,7 +52,7 @@ public final class RWelt {
     /** Gesundheit, die die Schaerfe bestimmt. */
     public double schaerfeGesundheit() { if (!Double.isNaN(fix)) return fix; return (bed == Bed.R || bed == Bed.RS) && reg >= 0 && !entkoppelt ? h[reg] : hs; }
 
-    public boolean daneben(int i) { return Math.abs(ax - px[i]) + Math.abs(ay - py[i]) == 1; }
+    public boolean daneben(int i) { return i < RK.NPL && Math.abs(ax - px[i]) + Math.abs(ay - py[i]) == 1; }
     public boolean fertig() { return t >= maxT; }
     static final int[] DX = {0, 1, 0, -1}, DY = {-1, 0, 1, 0};
 
@@ -65,13 +65,13 @@ public final class RWelt {
         if (a < 4) {
             int nx = ax + DX[a], ny = ay + DY[a];
             boolean frei = nx >= 0 && ny >= 0 && nx < RK.N && ny < RK.N;
-            for (int i = 0; i < 3; i++) if (nx == px[i] && ny == py[i]) frei = false;
+            for (int i = 0; i < RK.NPL; i++) if (nx == px[i] && ny == py[i]) frei = false;
             if (frei) { ax = nx; ay = ny; }
         } else if (a == RK.GIESSEN) {
-            for (int i = 0; i < 3; i++) if (daneben(i)) { nass[i] = true; if (zuwendung < 0) zuwendung = i; }
+            for (int i = 0; i < RK.NPL; i++) if (daneben(i)) { nass[i] = true; if (zuwendung < 0) zuwendung = i; }
         }
         double sig = RK.sigmaSchritt(RK.SD), sigS = RK.sigmaSchritt(RK.SDS);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < RK.NPL; i++) {
             if (i == ctrl) m[i] = Math.min(1, Math.max(0, m[i] - RK.VERDUNSTUNG) + (nass[i] ? RK.WASSER : 0));
             else m[i] = clamp(m[i] + RK.KAPPA * (RK.MU - m[i]) + (det ? 0 : sig * rng.gauss()));
             double hn = h[i] + RK.FOLGE * (m[i] - h[i]);
@@ -82,7 +82,7 @@ public final class RWelt {
         ms2 = clamp(ms2 + RK.KAPPA * (RK.MUS - ms2) + (det ? 0 : sigS * rng.gauss()));
         hs2 += RK.FOLGE * (ms2 - hs2);
         double r = -(a <= RK.SCHEUCHEN ? RK.KOSTEN : 0);
-        for (int i = 0; i < 3; i++) r += w[i] * h[i];
+        for (int i = 0; i < RK.NPL; i++) r += w[i] * h[i];
         if (bed == Bed.RB && reg >= 0 && !entkoppelt) r += RK.BONUS * h[reg];
         reward = r;
         t++;
@@ -102,7 +102,7 @@ public final class RWelt {
 
     void beobachtung() {
         double sg = RK.SIGMAX * (1 - schaerfeGesundheit());
-        for (int i = 0; i < 3; i++) ho[i] = det ? h[i] : clamp(h[i] + sg * rng.gauss());
+        for (int i = 0; i < RK.NPL; i++) ho[i] = det ? h[i] : clamp(h[i] + sg * rng.gauss());
         double quelle = bed == Bed.RS ? hs2 : schaerfeGesundheit();   // RS: vom echten Schaerfeeinfluss unabhaengiges Signal gleicher Statistik
         sig = det ? 1 - quelle : 1 - quelle + RK.SIGS * rng.gauss();
     }
@@ -110,8 +110,8 @@ public final class RWelt {
     /** Beobachtung (Dimension RK.OBS): KEINE Feuchte, KEINE Rolleninformation. */
     public void beobachte(double[] o) {
         double s = 1.0 / (RK.N - 1);
-        o[0] = ax * s; o[1] = ay * s;
-        for (int i = 0; i < 3; i++) { o[2 + 2 * i] = (px[i] - ax) * s; o[3 + 2 * i] = (py[i] - ay) * s; o[8 + i] = ho[i]; }
+        java.util.Arrays.fill(o, 0); o[0] = ax * s; o[1] = ay * s;
+        for (int i = 0; i < RK.NPL; i++) { o[2 + 2 * i] = (px[i] - ax) * s; o[3 + 2 * i] = (py[i] - ay) * s; o[8 + i] = ho[i]; }
         o[11] = slip ? 1 : 0; o[12] = sig;
     }
 

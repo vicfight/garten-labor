@@ -49,7 +49,7 @@ public final class RMachbar {
 
     static int argmax(double[] s, Rng r) {
         double mx = Double.NEGATIVE_INFINITY; for (double v : s) mx = Math.max(mx, v);
-        int n = 0; int[] c = new int[3]; for (int i = 0; i < 3; i++) if (s[i] > mx - 1e-12) c[n++] = i;
+        int n = 0; int[] c = new int[s.length]; for (int i = 0; i < s.length; i++) if (s[i] > mx - 1e-12) c[n++] = i;
         return n == 1 ? c[0] : c[r.nextInt(n)];
     }
 

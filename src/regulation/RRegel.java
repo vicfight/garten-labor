@@ -8,14 +8,14 @@ public final class RRegel {
 
     static boolean frei(RWelt w, int x, int y) {
         if (x < 0 || y < 0 || x >= RK.N || y >= RK.N) return false;
-        for (int i = 0; i < 3; i++) if (w.px[i] == x && w.py[i] == y) return false;
+        for (int i = 0; i < RK.NPL; i++) if (w.px[i] == x && w.py[i] == y) return false;
         return true;
     }
 
     public int aktion(RWelt w) {
         if (w.daneben(ziel)) {
             gegossen++;
-            if (gegossen % 4 == 0) { if (w.ho[ziel] < hVor + 0.01 && w.ho[ziel] < 0.9) { ziel = (ziel + 1) % 3; } hVor = w.ho[ziel]; }
+            if (gegossen % 4 == 0) { if (w.ho[ziel] < hVor + 0.01 && w.ho[ziel] < 0.9) { ziel = (ziel + 1) % RK.NPL; } hVor = w.ho[ziel]; }
             return RK.GIESSEN;
         }
         int bx = -1, by = -1, bd = 99;

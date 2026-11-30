@@ -4,6 +4,8 @@ package regulation;
 public final class RK {
     private RK() {}
 
+    /** Anzahl aktiver Pflanzen (3; Version 5: 2). Vor dem Start setzen. */
+    public static int NPL = 3;
     public static final int N = 7, T = 120, AKT = 7, GIESSEN = 4, SCHEUCHEN = 5, WARTEN = 6, NP = 3, FENSTER = 48;
     public static final double WASSER = 0.40, VERDUNSTUNG = 0.05, FOLGE = 0.60, KAPPA = 0.03, MU = 0.84, SD = 0.34, KOSTEN = 0.02;
     /** Beobachtungsdimension: Agentenposition 2, relative Pflanzenpositionen 6, beobachtete Gesundheit 3, Abrutsch-Bit 1, Schaerfesignal 1. */

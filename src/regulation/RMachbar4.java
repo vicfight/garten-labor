@@ -24,8 +24,8 @@ public final class RMachbar4 {
 
     static int ctrlTipp(Spuren s, Rng r) {
         double[][] fr = new double[5][]; for (int k = 0; k < 5; k++) fr[k] = frame(s, k);
-        double[] sc = new double[3];
-        for (int i = 0; i < 3; i++) {
+        double[] sc = new double[RK.NPL];
+        for (int i = 0; i < RK.NPL; i++) {
             double sum = 0; int n = 0;
             for (int ku = 1; ku <= 3; ku++) {
                 double h0 = fr[ku + 1][8 + i], h1 = fr[ku][8 + i], h2 = fr[ku - 1][8 + i];
@@ -43,9 +43,9 @@ public final class RMachbar4 {
     }
 
     static int regTipp(Spuren s, Rng r) {
-        double[] sc = new double[3]; int f = s.f;
+        double[] sc = new double[RK.NPL]; int f = s.f;
         double sv = RK.SIGS * RK.SIGS + 0.03 * 0.03;
-        for (int i = 0; i < 3; i++) for (int k = 0; k < Spuren.TAU.length; k++) {
+        for (int i = 0; i < RK.NPL; i++) for (int k = 0; k < Spuren.TAU.length; k++) {
             double al = 1 - Math.exp(-1.0 / Spuren.TAU[k]), fk = al / (2 - al);
             double[] t = Arrays.copyOfRange(s.tr, k * f, (k + 1) * f);
             double d = t[12] - (1 - t[8 + i]); sc[i] -= d * d / (sv * fk);
