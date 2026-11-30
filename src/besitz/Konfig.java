@@ -20,8 +20,12 @@ public final class Konfig {
 
     // Ungekoppelte Pflanze: Ornstein-Uhlenbeck-artiger Zufallsprozess der Feuchte, gleiche Mittel-/Streuungsstatistik wie die
     // gekoppelte Pflanze bei einem durchschnittlich guten Agenten (aus Entwicklungslaeufen, Seeds 1000-1009; siehe besitz/entwicklung.json).
-    public static double MU = 0.80;
-    public static double SD = 0.12;
+    public static final double MU = 0.50;
+    public static final double SD = 0.35;   // latente Streuung; durch die Begrenzung auf [0,1] ist die wirksame Streuung kleiner (siehe Test)
+    /** Typische |Gesundheitsaenderung| je Pflanze und Takt (Zufallsagent in B, Entwicklungsseeds; run.sh besitz --entwicklung --sockel 1). */
+    public static final double TYPISCH_DH = 0.022;
+    /** Sockel s der Kennzahl Z = (S_gek + s)/(S_ungek + s): 1 % der typischen Gesundheitsaenderung pro Takt; VOR dem Pilot festgelegt. */
+    public static final double SOCKEL = 0.01 * TYPISCH_DH;
     public static final double KAPPA = 0.10;
     public static double sigmaSchritt() { return SD * Math.sqrt(KAPPA * (2 - KAPPA)); }
 
@@ -35,7 +39,7 @@ public final class Konfig {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("gitter", N); m.put("takte", T); m.put("wasser", WASSER); m.put("verdunstung", VERDUNSTUNG); m.put("folge", FOLGE);
         m.put("schaden", SCHADEN); m.put("kosten", KOSTEN); m.put("pVogel", P_VOGEL); m.put("vogelMindestabstand", VOGEL_MINDIST);
-        m.put("ungekoppeltMittel", MU); m.put("ungekoppeltStreuung", SD); m.put("ungekoppeltKappa", KAPPA);
+        m.put("typischDH", TYPISCH_DH); m.put("sockel", SOCKEL); m.put("ungekoppeltMittel", MU); m.put("ungekoppeltStreuung", SD); m.put("ungekoppeltKappa", KAPPA);
         m.put("fenster", FENSTER); m.put("obsDim", OBS);
         return m;
     }

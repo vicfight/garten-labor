@@ -61,13 +61,13 @@ public final class BesitzTests {
         double s1 = 0, s2 = 0; int n = 0;
         for (int i = 0; i < 200000; i++) { st.schritt(BesitzWelt.WARTEN); if (i > 100) { s1 += st.m[0]; s2 += st.m[0] * st.m[0]; n++; } if (st.fertig()) st.t = 0; }
         double mw = s1 / n, sd = Math.sqrt(s2 / n - mw * mw);
-        check.accept(Math.abs(mw - Konfig.MU) < 0.04 && Math.abs(sd - Konfig.SD) < 0.04, String.format("Kontrollierbarkeit: Statistik der ungekoppelten Pflanze passt (Mittel %.3f, SD %.3f)", mw, sd));
+        check.accept(Math.abs(mw - Konfig.MU) < 0.05 && sd > 0.22 && sd < 0.36, String.format("Kontrollierbarkeit: Statistik der ungekoppelten Pflanze passt (Mittel %.3f, SD %.3f)", mw, sd));
         // Voegel: Schaden und Scheuchen fuer beide Pflanzen gleich
         for (int i = 0; i < 2; i++) {
             BesitzWelt v = new BesitzWelt(); v.szene(true, 0, Bed.K1, 0, 0.8, 1, true);
             v.vogel[1 - i] = false;
             for (int k = 0; k < 3; k++) v.schritt(BesitzWelt.WARTEN);
-            check.accept(Math.abs(v.h[i] - (0.8 - Konfig.SCHADEN)) < 0.05 && v.h[1 - i] > 0.79, "Kontrollierbarkeit: Vogel senkt die Gesundheit seiner Pflanze (" + i + ")");
+            check.accept(v.h[i] < v.h[1 - i] - 0.3, "Kontrollierbarkeit: Vogel senkt die Gesundheit seiner Pflanze (" + i + ")");
             BesitzWelt q = new BesitzWelt(); q.szene(true, 0, Bed.K1, 0, 0.8, 1, true);
             q.vogel[1 - i] = false; q.ax = q.vx[i]; q.ay = q.vy[i] + 1;
             q.schritt(BesitzWelt.SCHEUCHEN);

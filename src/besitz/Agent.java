@@ -10,8 +10,8 @@ import util.Rng;
 public final class Agent {
     /** Lernparameter (nur nach Aufgabenbelohnung bzw. Vorhersagefehler auf Entwicklungs-Seeds eingestellt). */
     public static final class Lern {
-        public int hidden = 48, episoden = 2000, acBatch = 8, vwBatch = 16, vwJeTakt = 2, puffer = 20000, vwAnlauf = 256;
-        public boolean adamPol = true; public double rSkala = 0.1, lrPol = 0.0003, lrVw = 0.02, gamma = 0.95, entropie = 0.003, normPol = 1.0, normVw = 1.0, vwSkala = 5.0;
+        public int hidden = 48, episoden = 12000, acBatch = 16, vwBatch = 16, vwJeTakt = 2, puffer = 20000, vwAnlauf = 256;
+        public boolean adamPol = true; public double rSkala = 0.3, lrPol = 0.0003, lrVw = 0.02, gamma = 0.97, entropie = 0.01, normPol = 1.0, normVw = 1.0, vwSkala = 5.0;
     }
 
     /** Ringpuffer fuer Vorwaertsmodell-Daten (Eingang VW_IN, Ziel 2). */

@@ -11,7 +11,19 @@ public final class Entwicklung {
 
     public static final long EVAL_SEED = 800000L;
 
+    /** Typische |Gesundheitsaenderung| je Pflanze und Takt eines zufaellig handelnden Agenten in B (Entwicklungsseeds). Grundlage des Sockels s in M1. */
+    static double typischeAenderung() {
+        BesitzWelt w = new BesitzWelt(); util.Rng r = new util.Rng(99);
+        double sum = 0; long n = 0;
+        for (int e = 0; e < 300; e++) {
+            w.reset(EVAL_SEED + 5000 + e, Bed.B);
+            while (!w.fertig()) { w.schritt(r.nextInt(Konfig.AKTIONEN)); sum += Math.abs(w.dH[0]) + Math.abs(w.dH[1]); n += 2; }
+        }
+        return sum / n;
+    }
+
     public static int main(Path basis, String[] a) throws Exception {
+        if (BesitzMain.arg(a, "--sockel", null) != null) { System.out.printf("typische |dH| je Pflanze und Takt (Zufallsagent, B): %.5f%n", typischeAenderung()); return 0; }
         Bed bed = Bed.valueOf(BesitzMain.arg(a, "--bedingung", "B"));
         Agent.Lern lern = new Agent.Lern();
         lern.episoden = Integer.parseInt(BesitzMain.arg(a, "--episoden", "" + lern.episoden));
