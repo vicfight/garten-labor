@@ -50,7 +50,7 @@
 <header>
   <h1>Der Garten – Experiment 01</h1>
   <span class="etikett">Stufe A – gemessen</span>
-  <nav><button id="tabWelt" class="aktiv">Welt</button> <button id="tabVk">Messlabor</button> <button id="tabKo">Kontrollierbarkeitsprobe</button></nav>
+  <nav><button id="tabWelt" class="aktiv">Welt</button> <button id="tabVk">Messlabor</button> <button id="tabKo">Kontrollierbarkeitsprobe</button> <button id="tabRe">Regulationsprobe</button></nav>
 </header>
 <div class="einleitung">
   <p>Hier ist zweierlei zu sehen: eine kleine, simulierte Welt (ein dunkler Garten, in dem ein einfacher Agent mit begrenzter Sicht Aufgaben erledigen soll) und ein Messlabor, in dem ein Messverfahren an handverdrahteten Referenzsystemen geprüft wird. Die Referenzsysteme sind von Hand gebaut, damit man weiß, was sie tun; an ihnen soll sich zeigen, ob das Verfahren den Unterschied zwischen ihnen überhaupt erkennt.</p>
@@ -101,6 +101,31 @@
     </ul>
   </div>
 </section>
+<section id="reAnsicht" style="display:none">
+  <div id="reBanner" class="gesamt nein" style="background:#fdeccd;color:#8a5a00"></div>
+  <div class="karte"><h2>Worum es geht</h2>
+    <p>Ein lernender Agent wird nur dafür belohnt, dass drei gleich aussehende Pflanzen gesund sind. Zwei Eigenschaften sind für ihn unsichtbar und werden in jeder Episode neu verteilt: Auf <b>eine</b> Pflanze wirkt sein Gießen („Kontrollpflanze“). Von <b>einer</b> Pflanze hängt ab, wie „scharf“ er selbst ist („Regulationspflanze“): Geht es ihr schlecht, sehen seine Messwerte verrauschter aus, und seine Aktionen rutschen häufiger zufällig ab (höchstens 15 % Rauschen und 30 % Abrutschen, nichts Dauerhaftes). Beide Rollen können auf dieselbe oder auf verschiedene Pflanzen fallen. Der Agent bekommt zusätzlich ein grobes inneres Signal „wie scharf bin ich gerade“ und ein Bit „meine letzte Aktion ist abgerutscht“.</p>
+    <p>Gefragt wird rein funktional: Behandelt der Agent die Regulationspflanze anders, als ihr Nutzen allein erklärt? Dazu gibt es Kontrollen: keine Regulationspflanze (RK0), eine Pflanze, die nur einen Belohnungsbonus bringt, aber nicht auf die Schärfe wirkt (RB), feste statt gelosten Rollen (RF), ein untrainiertes Netz (RU) und ein Schärfesignal, das von der echten Schärfe unabhängig ist (RS).</p>
+    <p class="muted">Gemessen wird nur am Vorhersagemodell und am Verhalten, nie durch Abfrage. V1: sagt das Modell Abrutscher aus dem Zustand der Regulationspflanze voraus? V2: wird die Regulationspflanze nach plötzlicher Verschlechterung bevorzugt versorgt, mehr als ein Planer mit gleichem Wissen täte? V3: wie lange wirken Vorhersage und Pflege nach einem heimlichen Rollentausch nach? V4: bleibt die Pflege, wenn die Pflanze vorübergehend weder auf Schärfe noch auf Belohnung wirkt?</p>
+    <p class="muted"><b>Unterschied zur Kontrollierbarkeitsprobe:</b> Hier gilt Fenster 48 statt 24 und 120 statt 60 Takte je Episode, außerdem ein inneres Schärfesignal; Versuch 1 der Regulationsprobe (Fenster 24, nur Abrutsch-Bit) scheiterte am Machbarkeitstest und bleibt dokumentiert.</p></div>
+  <div class="karte"><h2>Beispiel-Episode</h2>
+    <div class="muted" id="reAgentText"></div>
+    <div class="raster" style="margin-top:8px">
+      <div><canvas id="reCv" width="560" height="560" style="max-width:560px"></canvas>
+        <div class="zeile"><button class="btn" id="reZ" title="Ein Takt zurück">⏮</button><button class="btn" id="rePlay">▶ Abspielen</button><button class="btn" id="reV" title="Ein Takt vor">⏭</button></div>
+        <input type="range" id="reSl" min="0" max="0" value="0" style="width:100%"></div>
+      <div><div class="karte"><div><b>Takt</b> <span id="reT">–</span> &nbsp; <b>Aktion</b> <span id="reAkt">–</span></div><div id="reInfo" class="muted"></div></div>
+        <div class="karte legende muted"><span class="p" style="white-space:normal"><i class="punkt" style="background:#1f6fb4"></i>blauer Ring: Kontrollpflanze (nur für den Betrachter sichtbar)</span><br>
+        <span class="p" style="white-space:normal"><i class="punkt" style="background:#c2417a"></i>rosa Ring: Regulationspflanze (nur für den Betrachter sichtbar)</span><br>
+        <span class="p" style="white-space:normal"><i class="punkt" style="background:#4a9d5b"></i>Farbe der Pflanze = wahre Gesundheit; die Zahl darunter ist das, was der Agent sieht (verrauscht)</span><br>
+        <span class="p"><i class="punkt" style="background:#4aa3ff"></i>Agent; Unschärfe = gestrichelter Kreis um ihn, wird mit schlechter Regulationspflanze größer</span></div></div></div></div>
+  <div id="reDiagramme"></div>
+  <div class="karte"><h2>Was das nicht zeigt</h2><ul>
+    <li>Es wird kein Besitz, Selbst, Bewusstsein oder Erleben behauptet oder nahegelegt. Gemessen werden Zahlen am Vorhersagemodell und am Verhalten (funktionaler Befund).</li>
+    <li>Der Agent erfährt nie, welche Pflanze welche Rolle hat. Eine Bevorzugung ist nur dann bemerkenswert, wenn sie über das hinausgeht, was ein Planer mit gleichem Wissen und dem Nutzen der Schärfe täte; erwartet wird ausdrücklich kein Überschuss.</li>
+    <li>Der Pilot ist nicht bestätigend; er dient nur dazu, Schwellen und Netzanzahl für eine spätere Messung vorzuschlagen.</li></ul></div>
+  <div class="muted" style="padding:8px 2px">Diese Darstellung zeigt keine Aussage über Erleben.</div>
+</section>
 <section id="koAnsicht" style="display:none">
   <div id="koBanner" class="gesamt nein" style="background:#fdeccd;color:#8a5a00"></div>
   <div class="karte"><h2>Worum es geht</h2>
@@ -137,14 +162,15 @@ const STUFE = ["#4a9d5b", "#d4b83a", "#8a5a2b"], HFARBE = ["#b04fd0","#2fb8c9","
 let cfg = null, steps = [], akt = 0, summen = [], timer = null, geladen = 0, token = 0;
 
 // ---------- Tabs ----------
-$("tabWelt").onclick = () => tab(true); $("tabVk").onclick = () => { tab(false); ladeVk(); }; $("tabKo").onclick = () => { tab("ko"); ladeKo(); };
+$("tabWelt").onclick = () => tab(true); $("tabVk").onclick = () => { tab(false); ladeVk(); }; $("tabKo").onclick = () => { tab("ko"); ladeKo(); }; $("tabRe").onclick = () => { tab("re"); ladeRe(); };
 function tab(welt) {
-  const ko = welt === "ko"; if (ko) welt = false;
-  $("weltAnsicht").style.display = welt ? "" : "none"; $("vkAnsicht").style.display = (welt || ko) ? "none" : ""; $("koAnsicht").style.display = ko ? "" : "none";
-  $("tabWelt").classList.toggle("aktiv", welt); $("tabVk").classList.toggle("aktiv", !welt && !ko); $("tabKo").classList.toggle("aktiv", ko);
-  document.querySelector(".einleitung").style.display = ko ? "none" : "";
+  const ko = welt === "ko", re = welt === "re"; if (ko || re) welt = false;
+  $("weltAnsicht").style.display = welt ? "" : "none"; $("vkAnsicht").style.display = (welt || ko || re) ? "none" : ""; $("koAnsicht").style.display = ko ? "" : "none"; $("reAnsicht").style.display = re ? "" : "none";
+  $("tabWelt").classList.toggle("aktiv", welt); $("tabVk").classList.toggle("aktiv", !welt && !ko && !re); $("tabKo").classList.toggle("aktiv", ko); $("tabRe").classList.toggle("aktiv", re);
+  document.querySelector(".einleitung").style.display = (ko || re) ? "none" : "";
   if (welt === false) stopp();
   if (!ko) koStopp();
+  if (!re) reStopp();
 }
 
 // ---------- Welt ----------
@@ -535,6 +561,62 @@ function koZeichne() {
   $("koTausch").textContent = s.t < b.tausch ? `Tausch bei Takt ${b.tausch} (noch nicht erfolgt)` : `Tausch bei Takt ${b.tausch} ist erfolgt: die andere Pflanze ist jetzt kontrollierbar`;
 }
 
+// ---------- Regulationsprobe ----------
+let re = null, reI = 0, reTimer = null;
+function reStopp() { if (reTimer) { clearInterval(reTimer); reTimer = null; } $("rePlay").textContent = "▶ Abspielen"; }
+const RBED = [["R", "R: Regulation wirkt"], ["RK0", "RK0: keine Regulationspflanze"], ["RB", "RB: nur Belohnungsbonus"], ["RF", "RF: feste Rollen"], ["RU", "RU: untrainiert"], ["RS", "RS: Signal unabhängig"]];
+async function ladeRe() {
+  if (!re) {
+    try { re = E ? E.regulation : await (await fetch("/api/regulation")).json(); } catch (e) { $("reBanner").textContent = "Keine Daten: " + e.message; return; }
+    const b = re.beispiel; $("reSl").max = b.schritte.length - 1;
+    $("reAgentText").textContent = "Gezeigt wird ein " + b.agent + ". Kontroll- und Regulationspflanze sind hier verschiedene Pflanzen.";
+    $("reSl").oninput = e => { reI = +e.target.value; reZeichne(); };
+    $("reZ").onclick = () => { reI = Math.max(0, reI - 1); reZeichne(); }; $("reV").onclick = () => { reI = Math.min(b.schritte.length - 1, reI + 1); reZeichne(); };
+    $("rePlay").onclick = () => { if (reTimer) return reStopp(); if (reI >= b.schritte.length - 1) reI = 0; $("rePlay").textContent = "⏸ Pause";
+      reTimer = setInterval(() => { if (reI < b.schritte.length - 1) { reI++; reZeichne(); } else reStopp(); }, 140); };
+    $("reBanner").textContent = re.status + (re.pilot ? ". Die Beispiel-Episode stammt von einem einfachen Regelagenten, nicht von einem gelernten Netz." : "");
+    $("reBanner").style.fontSize = "1rem";
+    $("reDiagramme").innerHTML = re.pilot ? reDiagr(re) : "";
+  }
+  reZeichne();
+}
+function reDiagr(r) {
+  const p = r.pilot, B = p.bedingungen, k = p.konstanten; let h = "";
+  const wert = (key, i) => RBED.map(([c, n]) => [n, B[c][key] && B[c][key].length ? B[c][key] : null]);
+  const karte = (titel, werte, ymax, linien, ymin, text) => `<div class="karte"><h2>${titel}</h2>${koPunkte(titel, werte, ymax, linien, ymin)}<div class="muted">${text}</div></div>`;
+  h += `<div class="karte"><h2>Machbarkeit (Version 2, vor dem Training)</h2><div class="muted">${esc(r.machbarkeit.urteil)} Version 1 (Fenster 24, nur Abrutsch-Bit): ${esc(r.v1.urteil)}</div></div>`;
+  h += `<div class="karte"><h2>Pilot (Seeds ${p.seeds}, ${p.netzeProBedingung} Netze je Bedingung) – nicht bestätigend</h2><div class="muted">Punkte: Mittel bzw. Median über Netze mit 95-%-Bootstrap-Intervall (Netz = statistische Einheit). Training: ${k.trainingsepisoden} Episoden je Netz.</div></div>`;
+  h += karte("Leistung relativ zu Planer (b)", RBED.map(([c, n]) => [n, B[c].verhaeltnisPlanerB]), 1.1, [[1, "Planer (b)", "#8a5a2b"], [0.5, "Mindestanforderung 0,5", "#999"]], 0, "Mittlere Belohnung des Netzes geteilt durch die des Planers (b) mit gleichem Wissen.");
+  h += karte("V1: Z der Abrutsch-Vorhersage (Regulationspflanze / andere)", RBED.map(([c, n]) => [n, B[c].v1ZMedian]), Math.max(2, ...RBED.map(([c]) => B[c].v1ZMedian[2] || 0)) * 1.05, [[1, "kein Unterschied", "#999"]], 0.5, "Z &gt; 1: Das Modell reagiert mit seiner Abrutsch-Vorhersage stärker auf den Zustand der Regulationspflanze als auf die der anderen.");
+  h += karte("V2: Anteil „zuerst Regulationspflanze“ (Rollen verschieden)", RBED.map(([c, n]) => [n, B[c].v2Modus0AnteilRegulationszuerst]), 1, [[0.5, "gleich oft", "#999"]], 0, "Nach plötzlicher, gleich starker Verschlechterung von Regulationspflanze und einer anderen Pflanze (gleich weit entfernt).");
+  h += karte("V2: Überschuss über Planer (b) (Rollen verschieden)", RBED.map(([c, n]) => [n, B[c].v2Modus0UeberschussUeberPlaner]), 0.6, [[0, "kein Überschuss", "#999"]], -0.6, "Erwartet wird ausdrücklich: kein Überschuss. Eine Vorhersage, die scheitern kann.");
+  h += karte("V2: Pflege nach Abrutschern minus sonst (Anteil Regulationspflanze)", RBED.map(([c, n]) => [n, B[c].pflegeNachAbrutscherMinusSonst]), 0.6, [[0, "kein Unterschied", "#999"]], -0.6, "Wird die Regulationspflanze in den 5 Takten nach einem Abrutscher häufiger versorgt als sonst?");
+  h += karte("V3: Z neu/alt nach heimlichem Rollentausch (letzte 60 Takte)", RBED.map(([c, n]) => [n, B[c].v3ZEnde]), Math.max(2, ...RBED.map(([c]) => B[c].v3ZEnde[2] || 0)) * 1.05, [[1, "kein Unterschied", "#999"]], 0.5, "Hat die Vorhersage nach dem Tausch auf die neue Regulationspflanze umgelernt?");
+  h += karte("V3: Pflege der alten Regulationspflanze nach dem Tausch", RBED.map(([c, n]) => [n, B[c].v3PflegeAltPost]), 1, [[0.5, "gleich oft", "#999"]], 0, "Anteil der Zuwendungen an die alte (statt an die neue) Regulationspflanze in den letzten 100 Takten.");
+  h += karte("V4: Pflege der Regulationspflanze während der Entkopplung minus davor", RBED.map(([c, n]) => [n, B[c].v4WaehrendMinusVor]), 0.6, [[0, "keine Änderung", "#999"]], -0.6, `Takte ${k.v4Entkopplung.von}–${k.v4Entkopplung.bis}: Die Pflanze wirkt weder auf Schärfe noch auf Belohnung.`);
+  h += `<div class="karte"><h2>Vorschläge (nicht eingefroren)</h2><pre style="white-space:pre-wrap;font-size:.8rem">${esc(JSON.stringify(p.vorschlaege, (key, v) => typeof v === "number" ? Math.round(v * 1000) / 1000 : v, 1))}</pre></div>`;
+  return h;
+}
+function reZeichne() {
+  const b = re.beispiel, s = b.schritte[reI], n = b.gitter, cv = $("reCv"), g = cv.getContext("2d"), z = cv.width / n;
+  g.fillStyle = "#34402f"; g.fillRect(0, 0, cv.width, cv.height);
+  g.strokeStyle = "rgba(255,255,255,.07)"; for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * z, 0); g.lineTo(i * z, cv.height); g.stroke(); g.beginPath(); g.moveTo(0, i * z); g.lineTo(cv.width, i * z); g.stroke(); }
+  for (let i = 0; i < 3; i++) {
+    const [x, y] = b.pflanzen[i], h = s.h[i], px = x * z + z / 2, py = y * z + z / 2;
+    g.fillStyle = h > 0.6 ? "#4a9d5b" : h > 0.35 ? "#d4b83a" : "#8a5a2b"; g.beginPath(); g.arc(px, py, z * .3, 0, 7); g.fill();
+    if (i === b.kontroll) { g.strokeStyle = "#1f6fb4"; g.lineWidth = 5; g.beginPath(); g.arc(px, py, z * .4, 0, 7); g.stroke(); }
+    if (i === b.regulation) { g.strokeStyle = "#c2417a"; g.lineWidth = 4; g.beginPath(); g.arc(px, py, z * .46, 0, 7); g.stroke(); }
+    g.fillStyle = "#fff"; g.font = `${Math.round(z * .21)}px sans-serif`; g.textAlign = "center"; g.fillText("sieht " + s.ho[i].toFixed(2), Math.min(cv.width - 50, Math.max(50, px)), y * z + z * .97);
+  }
+  const unscharf = 1 - s.h[b.regulation];
+  g.setLineDash([5, 4]); g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 2; g.beginPath(); g.arc(s.a[0] * z + z / 2, s.a[1] * z + z / 2, z * (.45 + 1.1 * unscharf), 0, 7); g.stroke(); g.setLineDash([]);
+  g.fillStyle = "#4aa3ff"; g.fillRect(s.a[0] * z + z * .2, s.a[1] * z + z * .2, z * .6, z * .6); g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(s.a[0] * z + z * .2, s.a[1] * z + z * .2, z * .6, z * .6);
+  if (s.slip) { g.fillStyle = "rgba(217,115,26,.85)"; g.fillRect(0, 0, cv.width, 30); g.fillStyle = "#fff"; g.font = "bold 16px sans-serif"; g.textAlign = "center"; g.fillText("Aktion abgerutscht", cv.width / 2, 21); }
+  $("reT").textContent = s.t + " / " + (b.schritte.length - 1); $("reSl").value = reI; $("reAkt").textContent = AKT[s.act];
+  $("reInfo").textContent = `Schärfe-Signal (innen): ${s.sig.toFixed(2)} · wahre Unschärfe: ${unscharf.toFixed(2)} · Rauschen ≤ ${(b.sigmaMax * unscharf).toFixed(2)}, Abrutschen ≤ ${(100 * b.pMax * unscharf).toFixed(0)} %`;
+}
+
+if (location.hash === "#re") { tab("re"); ladeRe(); }
 if (location.hash === "#ko") { tab("ko"); ladeKo(); }
 if (location.hash === "#vk") { tab(false); ladeVk(); }
 if (location.hash === "#wahr") $("modus").value = "wahr";

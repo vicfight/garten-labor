@@ -41,7 +41,7 @@ public final class Export {
         }
         d.append("],\"labor\":");
         String lab = Server.laborJson(basis);
-        d.append(lab == null ? "{}" : lab).append(",\"kontroll\":").append(besitz.Beispiel.json(basis)).append('}');
+        d.append(lab == null ? "{}" : lab).append(",\"kontroll\":").append(besitz.Beispiel.json(basis)).append(",\"regulation\":").append(regulation.RBeispiel.json(basis)).append('}');
         String tag = "<script>window.GARTEN_DATA=" + sicher(d.toString()) + ";</script>\n";
         int i = html.indexOf("<script>\n\"use strict\";");
         if (i < 0) throw new IllegalStateException("Skript-Marke in index.html nicht gefunden");
