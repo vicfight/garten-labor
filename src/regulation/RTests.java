@@ -123,4 +123,22 @@ public final class RTests {
             check.accept(gleich, "Kerne: gleiche Seeds mit 1 und 3 Kernen ergeben bitgleiche Ergebnisse");
         } catch (Exception e) { check.accept(false, "Kerne: " + e); }
     }
+
+    /** Episodenspeicher (Regulation-G): nur Wahrgenommenes, alle Schritte lesbar. */
+    public static void gedaechtnis(BiConsumer<Boolean, String> check) {
+        RK.NPL = 3;
+        RWelt w = new RWelt(); w.reset(77, Bed.R, false); w.setzeRollen(0, 1); w.beobachtungNeu();
+        util.Episodenspeicher m = new util.Episodenspeicher(RK.OBS, RK.AKT, RK.T + 1);
+        double[] o = new double[RK.OBS]; double[][] ref = new double[10][]; int[] ak = new int[10]; Rng r = new Rng(4);
+        for (int t = 0; t < 10; t++) { w.beobachte(o); ref[t] = o.clone(); m.beginne(o); ak[t] = r.nextInt(RK.AKT); m.aktion(ak[t]); w.schritt(ak[t]); }
+        boolean ok = m.laenge() == 10 && m.f == RK.OBS + RK.AKT;
+        for (int t = 0; t < 10; t++) { for (int j = 0; j < RK.OBS; j++) ok &= m.obs(t, j) == ref[t][j]; ok &= m.aktionVon(t) == ak[t]; }
+        check.accept(ok, "Episodenspeicher: alle Schritte (Beobachtung + Aktion) lesbar, Laenge stimmt");
+        check.accept(m.f == 20, "Episodenspeicher: nur Beobachtung (13) + Aktion (7), keine verborgenen Weltzustaende");
+        m.neu(); w.beobachte(o); m.beginne(o);
+        check.accept(m.laenge() == 1 && m.aktionVon(0) == -1, "Episodenspeicher: neu() leert, offene Aktion = -1");
+        boolean ex = false; try { m.get(1, 0); } catch (IndexOutOfBoundsException e) { ex = true; }
+        check.accept(ex, "Episodenspeicher: kein Zugriff auf noch nicht gespeicherte Schritte");
+        check.accept(RMachbarG.daneben(m, 0, 0) == w.daneben(0), "Episodenspeicher: Nachbarschaft aus Wahrnehmung ableitbar");
+    }
 }

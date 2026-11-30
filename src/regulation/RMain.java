@@ -14,6 +14,7 @@ public final class RMain {
             java.nio.file.Files.createDirectories(basis.resolve("regulation/v2"));
             java.nio.file.Files.writeString(basis.resolve("regulation/v2/konstanten.json"), util.Json.schreibe(k)); return 0;
         }
+        for (String s : a) if (s.equals("--g-machbarkeit")) return RMachbarG.main(basis);
         for (String s : a) if (s.equals("--v6-machbarkeit")) { return RMachbar6.main(basis); }
         for (String s : a) if (s.equals("--v6-pilot") || s.equals("--v6-pilot-auswerten")) return RPilot6.main(basis, a);
         for (String s : a) if (s.equals("--v5-pilot") || s.equals("--v5-pilot-auswerten")) return RPilot5.main(basis, a);
