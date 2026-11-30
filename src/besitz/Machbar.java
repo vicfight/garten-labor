@@ -24,6 +24,22 @@ public final class Machbar {
             case "machbar" -> machbar(basis);
             case "fensterwahl" -> fensterwahl(basis);
             case "pilot" -> { Konfig.setze(2, gewaehltesFenster(basis)); Pilot.SEED0 = 3000; Pilot.M3 = false; return Pilot.main(basis, a); }
+            case "messung" -> {
+                Konfig.setze(2, gewaehltesFenster(basis));
+                Path kf = basis.resolve("besitz/v2/kriterien.json"), ps = basis.resolve("besitz/v2/PRUEFSUMME.txt");
+                byte[] kb = Files.readAllBytes(kf);
+                if (!Files.isRegularFile(ps) || !Files.readString(ps).trim().startsWith(Json.sha256(kb))) { System.out.println("ABBRUCH: Pruefsumme der Kriterien stimmt nicht"); return 1; }
+                Pilot.KRIT = Json.obj(Json.lies(new String(kb, StandardCharsets.UTF_8))); Pilot.KRIT.put("_sha", Json.sha256(kb));
+                Agent.Lern l = new Agent.Lern(); l.episoden = Konfig.TRAIN_MAX_V2;
+                if (!Pilot.konfigHash(l).equals(Pilot.KRIT.get("konfigPruefsumme"))) { System.out.println("ABBRUCH: Konfiguration stimmt nicht mit den eingefrorenen Kriterien ueberein"); return 1; }
+                Pilot.LAUF = Integer.parseInt(BesitzMain.arg(a, "--lauf", "1")); Pilot.MESSUNG = true; Pilot.M3 = false;
+                Path ausg = basis.resolve("besitz/v2/ergebnis-lauf" + Pilot.LAUF + ".json");
+                if (Files.exists(ausg) && !Arrays.asList(a).contains("--neustart")) { System.out.println("ABBRUCH: " + ausg + " existiert; jeder Lauf genau einmal"); return 1; }
+                return Pilot.main(basis, a);
+            }
+            case "konfighash" -> { Konfig.setze(2, gewaehltesFenster(basis)); Agent.Lern l = new Agent.Lern(); l.episoden = Konfig.TRAIN_MAX_V2; System.out.println(Pilot.konfigHash(l)); }
+            case "gesamt" -> { return gesamt(basis); }
+            case "power" -> { return Krit.power(basis, a); }
             case "entwicklung" -> { Konfig.setze(2, gewaehltesFenster(basis)); return Entwicklung.main(basis, a); }
             default -> { System.out.println("--v2 konstanten|machbar|fensterwahl|entwicklung|pilot"); return 1; }
         }
@@ -149,5 +165,18 @@ public final class Machbar {
         out.put("auswahlregel", "Unter den Fenstern mit Machbarkeit >= 90 % (Regelagent): kleinster zurueckgehaltener Vorhersagefehler des Vorwaertsmodells; liegt ein kuerzeres Fenster innerhalb von 2 % (relativ) des besten, wird das kuerzeste davon gewaehlt. Nicht nach Z, M1 oder M2.");
         Files.writeString(f, Json.schreibe(out), StandardCharsets.UTF_8);
         System.out.println("Gewaehlt: Fenster " + gew);
+    }
+
+    static int gesamt(Path basis) throws Exception {
+        boolean alle = true; Map<String, Object> g = new LinkedHashMap<>();
+        for (int l = 1; l <= 2; l++) {
+            Map<String, Object> e = Json.obj(Json.lies(Files.readString(basis.resolve("besitz/v2/ergebnis-lauf" + l + ".json"), StandardCharsets.UTF_8)));
+            boolean ok = (Boolean) Json.obj(e.get("urteile")).get("haltepunktDiesesLaufs");
+            g.put("lauf" + l, ok); alle &= ok;
+        }
+        g.put("urteil", "HALTEPUNKT 'Kontrollierbarkeit gelernt' (Versuch 2): " + (alle ? "BESTANDEN" : "NICHT BESTANDEN"));
+        Files.writeString(basis.resolve("besitz/v2/gesamturteil.json"), Json.schreibe(g), StandardCharsets.UTF_8);
+        System.out.println(g.get("urteil"));
+        return 0;
     }
 }

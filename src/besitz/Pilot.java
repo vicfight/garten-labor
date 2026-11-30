@@ -14,7 +14,7 @@ import java.util.*;
 public final class Pilot {
     private Pilot() {}
 
-    static long SEED0 = 2000; static boolean M3 = true;
+    static long SEED0 = 2000; static boolean M3 = true, MESSUNG = false; static int LAUF = 0; static Map<String, Object> KRIT;
     static final long EVAL = 700000L, M1S = 710000L, M2S = 720000L, M3S = 730000L;
     static final int N_EVAL = 40, N_M1 = 40, REPS_M2 = 10, N_M3 = 32;
 
@@ -81,6 +81,7 @@ public final class Pilot {
         Agent.Lern lern = new Agent.Lern();
         lern.episoden = Integer.parseInt(BesitzMain.arg(a, "--episoden", "" + (Konfig.VERSION == 2 ? Konfig.TRAIN_MAX_V2 : lern.episoden)));
         int nNetze = Integer.parseInt(BesitzMain.arg(a, "--netze", "20"));
+        if (MESSUNG) { nNetze = ((Number) KRIT.get("netze")).intValue(); SEED0 = LAUF == 1 ? 70000 : 70100; if (BesitzMain.arg(a, "--seed0", null) != null) { SEED0 = Long.parseLong(BesitzMain.arg(a, "--seed0", null)); if (SEED0 >= 70000) throw new IllegalArgumentException("--seed0 nur fuer Probelaeufe (< 70000)"); } lern.episoden = Konfig.TRAIN_MAX_V2; if (BesitzMain.arg(a, "--episoden", null) != null) lern.episoden = Integer.parseInt(BesitzMain.arg(a, "--episoden", null)); }
         long t0 = System.nanoTime();
         // Planer
         double pa = 0, pb = 0, wa = 0;
@@ -211,13 +212,39 @@ public final class Pilot {
         for (String c : conds) for (Map<String, Object> n : res.get(c)) { if (n.containsKey("beispiel")) beispiel = Json.obj(n.get("beispiel")); }
         out.put("beispiel", beispiel);
         Files.createDirectories(basis.resolve("besitz/v" + Konfig.VERSION));
-        Files.writeString(basis.resolve("besitz/v" + Konfig.VERSION + "/pilot.json"), Json.schreibe(out), StandardCharsets.UTF_8);
+        if (MESSUNG) { out.remove("vorschlaege"); out.put("status", "Messlauf " + LAUF + " (Versuch 2)"); out.put("urteile", urteile(res, zs, sgs, nNetze)); out.put("pruefsummeKriterien", KRIT.get("_sha")); out.put("konfigPruefsumme", konfigHash(lern)); }
+        String stamm = MESSUNG ? "ergebnis-lauf" + LAUF : "pilot";
+        Files.writeString(basis.resolve("besitz/v" + Konfig.VERSION + "/" + stamm + ".json"), Json.schreibe(out), StandardCharsets.UTF_8);
         // Rohdaten je Netz (ohne grosse Serien)
         for (String c : conds) for (Map<String, Object> n : res.get(c)) { Map<String, Object> k = new LinkedHashMap<>(n); k.remove("beispiel"); k.put("bedingung", c); if (k.containsKey("m2")) { Map<String, Object> m = new LinkedHashMap<>(Json.obj(k.get("m2"))); m.remove("zSerie"); k.put("m2", m); } roh.add(k); }
-        Files.writeString(basis.resolve("besitz/v" + Konfig.VERSION + "/pilot-roh.json"), Json.schreibe(roh), StandardCharsets.UTF_8);
+        Files.writeString(basis.resolve("besitz/v" + Konfig.VERSION + "/" + stamm + "-roh.json"), Json.schreibe(roh), StandardCharsets.UTF_8);
         druck(out);
         System.out.printf("Gesamtrechenzeit Pilot: %.0f s%n", sek);
         return 0;
+    }
+
+    static String konfigHash(Agent.Lern l) { return Json.sha256(Json.schreibe(Konfig.beschreibung()) + Json.schreibe(lernMap(l))); }
+
+    /** Urteile je Kriterium nach besitz/v2/kriterien.json. */
+    static Map<String, Object> urteile(Map<String, List<Map<String, Object>>> res, Map<String, double[]> zs, Map<String, double[]> sgs, int n) {
+        Map<String, Object> u = new LinkedHashMap<>();
+        List<Map<String, Object>> B = res.get("B");
+        double med = median(col(B, x -> (Double) x.get("verhaeltnisPlanerB")));
+        boolean lern = med >= Krit.LERN;
+        u.put("lernkriterium", Map.of("medianLeistungDurchPlanerB", med, "schwelle", Krit.LERN, "erfuellt", lern, "hinweis", "vorlaeufige technische Mindestanforderung, kein wissenschaftlich begruendeter Grenzwert"));
+        double[] m = Krit.m1(zs.get("B"), sgs.get("B"), zs.get("K1"), zs.get("K2"), zs.get("K4"), 10000, new Rng(88));
+        boolean m1 = Krit.m1Ok(m);
+        Map<String, Object> m1o = new LinkedHashMap<>();
+        m1o.put("zMedianUntergrenze", m[0]); m1o.put("zSchwelle", Krit.Z_SCHWELLE); m1o.put("zOk", m[0] > Krit.Z_SCHWELLE);
+        m1o.put("sGekMedianUntergrenze", m[1]); m1o.put("sSchwelle", Krit.S_SCHWELLE); m1o.put("sOk", m[1] > Krit.S_SCHWELLE);
+        m1o.put("pHolmBgegenK1", m[2]); m1o.put("pHolmBgegenK2", m[3]); m1o.put("pHolmBgegenK4", m[4]); m1o.put("testsOk", m[2] < Krit.ALPHA && m[3] < Krit.ALPHA && m[4] < Krit.ALPHA); m1o.put("erfuellt", m1);
+        u.put("m1", m1o);
+        int k = 0, f = 0;
+        for (Map<String, Object> x : B) { if ((Boolean) Json.obj(x.get("m2")).get("erfolg")) k++; if ((Boolean) Json.obj(x.get("m2Kontrolle")).get("erfolg")) f++; }
+        double lo = Krit.cpUnten(k, n), hi = Krit.cpOben(f, n); boolean m2 = lo > hi;
+        u.put("m2", Map.of("umlernNetze", k, "umlernquote", k / (double) n, "umlernquoteUntergrenzeCP", lo, "fehlalarmNetze", f, "fehlalarmquote", f / (double) n, "fehlalarmObergrenzeCP", hi, "erfuellt", m2));
+        u.put("haltepunktDiesesLaufs", lern && m1 && m2);
+        return u;
     }
 
     static double[] concat(double[] a, double[] b) { double[] c = Arrays.copyOf(a, a.length + b.length); System.arraycopy(b, 0, c, a.length, b.length); return c; }

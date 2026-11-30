@@ -132,6 +132,8 @@ public final class BesitzTests {
         }
         check.accept(treffer > 0.8 * versuche, "Agent: Actor-Critic loest Kontextbandit (" + treffer + "/" + versuche + ")");
         // Planer
+        check.accept(Math.abs(Krit.cpUnten(11, 20) - 0.315) < 0.01 && Math.abs(Krit.cpOben(0, 20) - 0.168) < 0.01, "Kriterien: Clopper-Pearson-Grenzen");
+        check.accept(Math.abs(Pilot.holm(new double[]{0.01, 0.04, 0.03})[0] - 0.03) < 1e-9 && Math.abs(Pilot.holm(new double[]{0.01, 0.04, 0.03})[1] - 0.06) < 1e-9, "Kriterien: Holm-Korrektur");
         double p = 0, wt = 0;
         for (int e = 0; e < 5; e++) { p += Planer.episode(900 + e, Bed.B); wt += Planer.wartend(900 + e, Bed.B); }
         check.accept(p > wt + 5, "Planer: schlaegt den wartenden Agenten (" + p / 5 + " vs " + wt / 5 + ")");
