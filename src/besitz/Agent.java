@@ -32,8 +32,7 @@ public final class Agent {
     public final Netz pol, vw;
     final Rng rng;
     public Puffer puffer;
-    private final double[][] fo = new double[Konfig.FENSTER][Konfig.OBS];
-    private final int[] fa = new int[Konfig.FENSTER];
+    private final double[][] fe = new double[Konfig.FENSTER][Konfig.EDIM];
     private int fn;
     private final double[] phi = new double[Konfig.PHI], xv = new double[Konfig.VW_IN], oPol = new double[Konfig.AKTIONEN + 1], oVw = new double[2],
             pr = new double[Konfig.AKTIONEN], dOut = new double[Konfig.AKTIONEN + 1], dv = new double[2];
@@ -57,17 +56,22 @@ public final class Agent {
     public double[] phi(double[] obs) {
         double[] f = new double[Konfig.PHI];
         System.arraycopy(obs, 0, f, 0, Konfig.OBS);
-        for (int k = 0; k < fn; k++) {
-            int o = Konfig.OBS + k * (Konfig.OBS + Konfig.AKTIONEN);
-            System.arraycopy(fo[k], 0, f, o, Konfig.OBS);
-            f[o + Konfig.OBS + fa[k]] = 1;
-        }
+        for (int k = 0; k < fn; k++) System.arraycopy(fe[k], 0, f, Konfig.OBS + k * Konfig.EDIM, Konfig.EDIM);
         return f;
     }
 
-    private void schiebe(double[] obs, int a) {
-        for (int k = Konfig.FENSTER - 1; k > 0; k--) { System.arraycopy(fo[k - 1], 0, fo[k], 0, Konfig.OBS); fa[k] = fa[k - 1]; }
-        System.arraycopy(obs, 0, fo[0], 0, Konfig.OBS); fa[0] = a;
+    /** Fenstereintrag fuer den Schritt (obsAlt, a) mit der danach beobachteten Gesundheitsaenderung. */
+    private void schiebe(double[] obsAlt, int a, double[] obsNeu) {
+        for (int k = Konfig.FENSTER - 1; k > 0; k--) System.arraycopy(fe[k - 1], 0, fe[k], 0, Konfig.EDIM);
+        double[] e = fe[0];
+        java.util.Arrays.fill(e, 0);
+        if (Konfig.VERSION == 1) {
+            System.arraycopy(obsAlt, 0, e, 0, Konfig.OBS); e[Konfig.OBS + a] = 1;
+        } else {
+            System.arraycopy(obsAlt, 2, e, 0, 6);            // relative Positionen beider Pflanzen, sichtbare Gesundheit
+            e[6 + a] = 1;                                     // eigene Aktion
+            e[13] = (obsNeu[6] - obsAlt[6]) * p.vwSkala; e[14] = (obsNeu[7] - obsAlt[7]) * p.vwSkala;   // beobachtete Veraenderung
+        }
         if (fn < Konfig.FENSTER) fn++;
     }
 
@@ -104,7 +108,7 @@ public final class Agent {
         if (vwLernt) (extra != null ? extra : puffer).add(phiAlt, a, new double[]{dH[0] * p.vwSkala, dH[1] * p.vwSkala});
         double[] obsAlt = new double[Konfig.OBS];
         System.arraycopy(phiAlt, 0, obsAlt, 0, Konfig.OBS);
-        schiebe(obsAlt, a);
+        schiebe(obsAlt, a, obsNeu);
         if (polLernt) {
             sp[sn] = phiAlt; sp2[sn] = phi(obsNeu); sa[sn] = a; sr[sn] = r * p.rSkala; sn++;
             if (sn == p.acBatch || fertig) { acUpdate(); sn = 0; }

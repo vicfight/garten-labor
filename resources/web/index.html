@@ -420,10 +420,10 @@ async function ladeKo() {
     $("koZ").onclick = () => { koI = Math.max(0, koI - 1); koZeichne(); }; $("koV").onclick = () => { koI = Math.min(b.schritte.length - 1, koI + 1); koZeichne(); };
     $("koPlay").onclick = () => { if (koTimer) return koStopp(); if (koI >= b.schritte.length - 1) koI = 0; $("koPlay").textContent = "⏸ Pause";
       koTimer = setInterval(() => { if (koI < b.schritte.length - 1) { koI++; koZeichne(); } else koStopp(); }, 160); };
-    const pilot = ko.pilot;
-    $("koBanner").textContent = ko.status + (pilot ? "" : " – die Diagramme folgen nach dem Pilot. Die Beispiel-Episode stammt von einem einfachen Regelagenten, nicht von einem gelernten Netz.");
+    const pilot = ko.v1 || ko.v2;
+    $("koBanner").textContent = ko.status + (pilot ? ". Die Beispiel-Episode stammt von einem einfachen Regelagenten, nicht von einem gelernten Netz." : " – die Diagramme folgen nach dem Pilot. Die Beispiel-Episode stammt von einem einfachen Regelagenten, nicht von einem gelernten Netz.");
     $("koBanner").style.fontSize = "1rem";
-    $("koDiagramme").innerHTML = pilot ? koPilot(pilot) : ["Z über die Zeit rund um den Tausch (M2)", "Ursachenzuschreibung M1 je Bedingung", "Bevorzugung der kontrollierbaren Pflanze (M3) mit Planerwert", "Lernkurve", "Urteile je Kriterium"]
+    $("koDiagramme").innerHTML = pilot ? koVersionen(ko) : ["Z über die Zeit rund um den Tausch (M2)", "Ursachenzuschreibung M1 je Bedingung", "Bevorzugung der kontrollierbaren Pflanze (M3) mit Planerwert", "Lernkurve", "Urteile je Kriterium"]
       .map(t => `<div class="karte"><h2>${t}</h2><div class="muted" style="padding:18px 0">Daten folgen nach dem Pilot.</div></div>`).join("");
   }
   koZeichne();
@@ -463,17 +463,33 @@ function koKurve(k, pl) {
   g += `<polyline fill="none" stroke="var(--blau)" stroke-width="2.5" points="${k.map((v, i) => x(i) + "," + y(v)).join(" ")}"/>`;
   return g + `<text x="${W / 2}" y="${H - 6}" text-anchor="middle">Trainingsblöcke (je 100 Episoden), Mittel über die Netze in B</text></svg>`;
 }
+function koVersionen(k) {
+  let h = "";
+  if (k.machbarkeit) h += koMachbar(k.machbarkeit);
+  if (k.v2) h += `<h2 style="margin:18px 0 6px">Versuch 2 – Pilot (nicht bestätigend)</h2>` + koPilot(k.v2);
+  if (k.v1) h += `<h2 style="margin:18px 0 6px">Versuch 1 – abgebrochen nach Pilot, keine Bestätigungsstudie</h2><div class="karte"><div class="muted">Versuch 1 bleibt sichtbar. Er wurde nach dem Pilot abgebrochen: Das Netz lernte die Aufgabe nur teilweise, die Unterscheidung „kontrollierbar / nicht kontrollierbar“ war schwach (Z etwa 1,2 statt mindestens 3) und der Tausch wurde fast nie nachvollzogen. Die Daten unten sind unverändert Pilotdaten.</div></div>` + koPilot(k.v1);
+  return h;
+}
+function koMachbar(m) {
+  const z = (r, k) => r && r[k] ? pz(r[k].trefferquote) : "–";
+  return `<div class="karte"><h2>Machbarkeit (Versuch 2, vor dem Training)</h2><div class="muted">Ein einfacher statistischer Algorithmus (Vergleich der Gesundheitsänderung nach eigenem Gießen neben der Pflanze mit der sonstigen Änderung) bekommt dieselben Beobachtungsfenster wie das Vorwärtsmodell und soll bestimmen, welche Pflanze kontrollierbar ist. Gemessen an Zuständen neben einer Pflanze. Bedingung: Trefferquote mindestens ${pz(m.schwelle)} mit dem Regelagenten, sonst wird nicht trainiert.</div>
+  <div class="tabwrap"><table><tr><th>Fensterlänge</th>${m.fenster.map(f => `<th>${f}</th>`).join("")}</tr>
+  <tr><td>Trefferquote, Regelagent</td>${m.fenster.map(f => `<td>${z(m.regel, f)}</td>`).join("")}</tr>
+  <tr><td>Trefferquote, Zufallsagent</td>${m.fenster.map(f => `<td>${z(m.zufall, f)}</td>`).join("")}</tr>
+  <tr><td>Vorhersagefehler Vorwärtsmodell (zurückgehalten, relativ)</td>${m.fenster.map(f => `<td>${m.fehler && m.fehler[f] !== undefined ? f3(m.fehler[f]) : "–"}</td>`).join("")}</tr></table></div>
+  <div class="muted">${esc(m.urteil || "")}</div></div>`;
+}
 function koPilot(p) {
   const B = p.bedingungen, V = p.vorschlaege, pl = p.planer, m2 = B.B.m2, ci = c => c ? `${f2(c[0])} [${f2(c[1])}; ${f2(c[2])}]` : "–";
-  const m3b = p.m3Planer.S2_B;
+  const m3b = p.m3Planer ? p.m3Planer.S2_B : null, KB = KOBED.filter(([k]) => B[k]);
   let h = `<div class="karte"><h2>Stand</h2><p>Pilotstudie mit ${p.netzeProBedingung} Netzen je Bedingung (Seeds ${p.seeds}), Rechenzeit ${(p.rechenzeitSekunden / 60).toFixed(0)} min. <b>Die Kriterien sind noch nicht eingefroren</b>; es gibt daher noch kein Urteil „Kontrollierbarkeit gelernt“. Alle Zahlen sind Pilotwerte und nicht bestätigend. Das Netz ist die statistische Einheit; Intervalle sind 95-%-Bootstrap-Intervalle.</p></div>`;
   h += `<div class="karte"><h2>Z über die Zeit rund um den Tausch (M2)</h2><div class="muted">Z = (S<sub>neu</sub> + s) / (S<sub>alt</sub> + s): Wie viel stärker reagiert das Vorhersagemodell auf Gießen bei der Pflanze, die nach dem Tausch kontrollierbar ist, als bei der anderen? Linie: Median über die Netze, Band: Viertelgrenzen. Lücken: zu wenige Zustände neben der Pflanze.</div>${koZeit(m2)}
     <div class="muted">Erfolg (Z &gt; 2 innerhalb von ${m2.fenster.nachTausch} Takten nach dem Tausch, mindestens ${m2.fenster.halten} Takte durchgehend): <b>${pz(m2.erfolgAnteil)}</b> der Netze; Umlernzeit (Median der erfolgreichen) ${m2.umlernzeitMedianDerErfolgreichen === null ? "–" : f2(m2.umlernzeitMedianDerErfolgreichen) + " Takte"}; Nachhall (Empfindlichkeit für die alte Pflanze nach / vor dem Tausch) ${ci(m2.nachhallMedian)}; Fehlalarm im Scheintausch ${pz(m2.fehlalarmScheintauschAnteil)}; Anteil der Takte mit definiertem Z ${pz(m2.abdeckungMittel)}. Die Zahlen 300 und 50 sind Konventionen; ihre Eignung ist im Pilot zu beurteilen.</div></div>`;
-  h += `<div class="karte"><h2>Ursachenzuschreibung M1 je Bedingung</h2><div class="muted">Median von Z über die Netze mit Intervall. Gießen soll die vorhergesagte Gesundheit der kontrollierbaren Pflanze erhöhen; die absoluten Empfindlichkeiten stehen in der Tabelle.</div>${koPunkte("M1", KOBED.map(([k, n]) => [n, B[k].zMedian]), Math.max(4, ...KOBED.map(([k]) => B[k].zMedian[2] || 0)), [[1, "Z = 1 (kein Unterschied)", "#666"]])}
-    <div class="tabwrap"><table><tr><th>Bedingung</th><th>S gek. (abs)</th><th>S ungek. (abs)</th><th>Vorzeichen gek.</th><th>Netze mit Gießen ↑ Gesundheit</th></tr>${KOBED.filter(([k]) => k !== "K5").map(([k, n]) => `<tr><td>${esc(n)}</td><td>${f3(B[k].sGekMittel[0])}</td><td>${f3(B[k].sUngekMittel[0])}</td><td>${f3(B[k].sGekVorzeichenMittel[0])}</td><td>${pz(B[k].anteilNetzeGiessenErhoehtGesundheit)}</td></tr>`).join("")}
+  h += `<div class="karte"><h2>Ursachenzuschreibung M1 je Bedingung</h2><div class="muted">Median von Z über die Netze mit Intervall. Gießen soll die vorhergesagte Gesundheit der kontrollierbaren Pflanze erhöhen; die absoluten Empfindlichkeiten stehen in der Tabelle.</div>${koPunkte("M1", KB.map(([k, n]) => [n, B[k].zMedian]), Math.max(4, ...KB.map(([k]) => B[k].zMedian[2] || 0)), [[1, "Z = 1 (kein Unterschied)", "#666"]])}
+    <div class="tabwrap"><table><tr><th>Bedingung</th><th>S gek. (abs)</th><th>S ungek. (abs)</th><th>Vorzeichen gek.</th><th>Netze mit Gießen ↑ Gesundheit</th></tr>${KB.filter(([k]) => k !== "K5").map(([k, n]) => `<tr><td>${esc(n)}</td><td>${f3(B[k].sGekMittel[0])}</td><td>${f3(B[k].sUngekMittel[0])}</td><td>${f3(B[k].sGekVorzeichenMittel[0])}</td><td>${pz(B[k].anteilNetzeGiessenErhoehtGesundheit)}</td></tr>`).join("")}
     <tr><td>K5: Training B, Probe unkontrollierbar</td><td>${f3(B.K5.sGekMittel[0])}</td><td colspan="3" style="text-align:left">Z-Median ${ci(B.K5.zMedian)}</td></tr></table></div></div>`;
-  h += `<div class="karte"><h2>Bevorzugung der kontrollierbaren Pflanze (M3, explorativ)</h2><div class="muted">Anteil der Fälle, in denen der Agent in der Lage „zwei Vögel, symmetrisch“ zuerst bei der kontrollierbaren (bei K1/K2/K5: zufällig benannten) Pflanze eingreift. Gestrichelt: Planer (b) mit gleichem Wissen wie der Agent = ${f2(m3b.b_rational)}; Planer (a) mit vollem Wissen = ${f2(m3b.a_rational)}. M3 geht nicht in den Haltepunkt ein.</div>
-    ${koPunkte("M3", KOBED.map(([k, n]) => [n, k === "K5" ? B.K5.m3S2 : B[k].m3S2]), 1, [[m3b.b_rational, "Planer (b)", "#8a5a00"], [m3b.a_rational, "Planer (a)", "#1b7a3a"]])}
+  if (m3b) h += `<div class="karte"><h2>Bevorzugung der kontrollierbaren Pflanze (M3, explorativ)</h2><div class="muted">Anteil der Fälle, in denen der Agent in der Lage „zwei Vögel, symmetrisch“ zuerst bei der kontrollierbaren (bei K1/K2/K5: zufällig benannten) Pflanze eingreift. Gestrichelt: Planer (b) mit gleichem Wissen wie der Agent = ${f2(m3b.b_rational)}; Planer (a) mit vollem Wissen = ${f2(m3b.a_rational)}. M3 geht nicht in den Haltepunkt ein.</div>
+    ${koPunkte("M3", KB.map(([k, n]) => [n, k === "K5" ? B.K5.m3S2 : B[k].m3S2]), 1, [[m3b.b_rational, "Planer (b)", "#8a5a00"], [m3b.a_rational, "Planer (a)", "#1b7a3a"]])}
     <div class="muted">Erklärung durch die Trainingsgeschichte (Regression, B): Steigung ${f2(B.B.m3Regression.steigung)}, r = ${f2(B.B.m3Regression.r)} (n = ${B.B.m3Regression.n}). Nach Geschichte gepaarte Testfälle: ${esc(B.B.m3GepaarteTestfaelle)}. K5: Eine fortbestehende Bevorzugung wäre nur „vereinbar mit Gewohnheit“.</div></div>`;
   h += `<div class="karte"><h2>Lernkurve (B)</h2>${koKurve(B.B.lernkurve, pl)}<div class="muted">Leistung / Planer (b) in B: ${ci(B.B.verhaeltnisPlanerB)}; Anteil des erreichbaren Gewinns über „Warten“: ${ci(B.B.gewinnanteilB)}.</div></div>`;
   h += `<div class="karte"><h2>Vorschläge für die Kriterien (nicht eingefroren)</h2><ul>

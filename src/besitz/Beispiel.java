@@ -65,16 +65,19 @@ public final class Beispiel {
 
     static double r2(double d) { return Math.round(d * 1000) / 1000.0; }
 
-    /** JSON fuer Ansicht und Export: {"status":..., "beispiel":..., "pilot":null|{...}} */
+    /** JSON fuer Ansicht und Export: Beispiel, Versuch 1 und Versuch 2 (je null oder Pilotdaten). */
     public static String json(Path basis) throws java.io.IOException {
         Map<String, Object> m = new LinkedHashMap<>();
-        Path p = basis.resolve("besitz/pilot.json");
-        boolean pilot = Files.isRegularFile(p);
-        m.put("status", pilot ? "Pilot – nicht bestätigend" : "Vorschau – noch keine Messdaten");
+        Path p1 = basis.resolve("besitz/v1/pilot.json"), p2 = basis.resolve("besitz/v2/pilot.json");
+        m.put("status", Files.isRegularFile(p2) ? "Pilot – nicht bestätigend" : Files.isRegularFile(p1) ? "Pilot – nicht bestätigend (Versuch 1 abgebrochen)" : "Vorschau – noch keine Messdaten");
+        Konfig.setze(1, 5);
         m.put("beispiel", erzeuge(4242));
         String j = util.Json.schreibe(m);
-        if (pilot) j = j.substring(0, j.length() - 1) + ",\"pilot\":" + Files.readString(p, java.nio.charset.StandardCharsets.UTF_8) + "}";
-        else j = j.substring(0, j.length() - 1) + ",\"pilot\":null}";
+        j = j.substring(0, j.length() - 1);
+        j += ",\"v1\":" + (Files.isRegularFile(p1) ? Files.readString(p1, java.nio.charset.StandardCharsets.UTF_8) : "null");
+        j += ",\"v2\":" + (Files.isRegularFile(p2) ? Files.readString(p2, java.nio.charset.StandardCharsets.UTF_8) : "null");
+        Path mb = basis.resolve("besitz/v2/machbarkeit.json");
+        j += ",\"machbarkeit\":" + (Files.isRegularFile(mb) ? Files.readString(mb, java.nio.charset.StandardCharsets.UTF_8) : "null") + "}";
         return j;
     }
 }

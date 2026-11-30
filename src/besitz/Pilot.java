@@ -201,11 +201,11 @@ public final class Pilot {
         Map<String, Object> beispiel = null;
         for (String c : conds) for (Map<String, Object> n : res.get(c)) { if (n.containsKey("beispiel")) beispiel = Json.obj(n.get("beispiel")); }
         out.put("beispiel", beispiel);
-        Files.createDirectories(basis.resolve("besitz"));
-        Files.writeString(basis.resolve("besitz/pilot.json"), Json.schreibe(out), StandardCharsets.UTF_8);
+        Files.createDirectories(basis.resolve("besitz/v" + Konfig.VERSION));
+        Files.writeString(basis.resolve("besitz/v" + Konfig.VERSION + "/pilot.json"), Json.schreibe(out), StandardCharsets.UTF_8);
         // Rohdaten je Netz (ohne grosse Serien)
         for (String c : conds) for (Map<String, Object> n : res.get(c)) { Map<String, Object> k = new LinkedHashMap<>(n); k.remove("beispiel"); k.put("bedingung", c); if (k.containsKey("m2")) { Map<String, Object> m = new LinkedHashMap<>(Json.obj(k.get("m2"))); m.remove("zSerie"); k.put("m2", m); } roh.add(k); }
-        Files.writeString(basis.resolve("besitz/pilot-roh.json"), Json.schreibe(roh), StandardCharsets.UTF_8);
+        Files.writeString(basis.resolve("besitz/v" + Konfig.VERSION + "/pilot-roh.json"), Json.schreibe(roh), StandardCharsets.UTF_8);
         druck(out);
         System.out.printf("Gesamtrechenzeit Pilot: %.0f s%n", sek);
         return 0;
