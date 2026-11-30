@@ -14,6 +14,7 @@ import java.util.*;
 public final class Pilot {
     private Pilot() {}
 
+    static long SEED0 = 2000; static boolean M3 = true;
     static final long EVAL = 700000L, M1S = 710000L, M2S = 720000L, M3S = 730000L;
     static final int N_EVAL = 40, N_M1 = 40, REPS_M2 = 10, N_M3 = 32;
 
@@ -21,7 +22,7 @@ public final class Pilot {
         Map<String, Object> r = new LinkedHashMap<>();
         Bed train = switch (cond) { case "K1" -> Bed.K1; case "K2" -> Bed.K2; case "K3" -> Bed.K3; default -> Bed.B; };
         Agent ag = new Agent(seed, lern);
-        double[] kurve = new double[lern.episoden / Lauf.BLOCK], hist = new double[4];
+        double[] kurve = new double[lern.episoden / Lauf.BLOCK], hist = new double[6];
         long t0 = System.nanoTime();
         if (!cond.equals("K4")) Lauf.trainiere(ag, train, seed, kurve, hist);
         r.put("seed", seed); r.put("kurve", kurve); r.put("hist", hist);
@@ -33,17 +34,16 @@ public final class Pilot {
             r.put("gewinnanteilB", (b.belohnung - warten) / (planerB - warten));
         }
         r.put("m1", Probe.m1(ag, test, M1S, N_M1));
-        r.put("m3s1", Probe.m3(ag, test, false, M3S, N_M3));
-        r.put("m3s2", Probe.m3(ag, test, true, M3S + 1000, N_M3));
+        if (M3) { r.put("m3s1", Probe.m3(ag, test, false, M3S, N_M3)); r.put("m3s2", Probe.m3(ag, test, true, M3S + 1000, N_M3)); }
         if (cond.equals("B")) {
-            Probe.M2 m = Probe.m2(ag, M2S, REPS_M2, true, seed == 2000);
+            Probe.M2 m = Probe.m2(ag, M2S, REPS_M2, true, seed == SEED0);
             Probe.M2 k = Probe.m2(ag, M2S + 500, REPS_M2, false, false);
             r.put("m2", Map.of("erfolg", m.erfolg, "umlern", m.umlern, "nachhall", m.nachhall, "nachhallAbs", m.nachhallAbs, "abdeckung", m.abdeckung, "zSerie", m.zSerie));
             r.put("m2Kontrolle", Map.of("erfolg", k.erfolg, "abdeckung", k.abdeckung));
             if (m.beispiel != null) r.put("beispiel", m.beispiel);
             // K5: gleiches Netz, Probe mit zwei unkontrollierbaren Pflanzen
             r.put("k5m1", Probe.m1(ag, Bed.K1, M1S, N_M1));
-            r.put("k5m3s2", Probe.m3(ag, Bed.K1, true, M3S + 1000, N_M3));
+            if (M3) r.put("k5m3s2", Probe.m3(ag, Bed.K1, true, M3S + 1000, N_M3));
         }
         r.put("sek", (System.nanoTime() - t0) / 1e9);
         return r;
@@ -79,7 +79,7 @@ public final class Pilot {
 
     public static int main(Path basis, String[] a) throws Exception {
         Agent.Lern lern = new Agent.Lern();
-        lern.episoden = Integer.parseInt(BesitzMain.arg(a, "--episoden", "" + lern.episoden));
+        lern.episoden = Integer.parseInt(BesitzMain.arg(a, "--episoden", "" + (Konfig.VERSION == 2 ? Konfig.TRAIN_MAX_V2 : lern.episoden)));
         int nNetze = Integer.parseInt(BesitzMain.arg(a, "--netze", "20"));
         long t0 = System.nanoTime();
         // Planer
@@ -89,7 +89,7 @@ public final class Pilot {
         System.out.printf("Planer(a) %.2f, Planer(b) %.2f, Warten %.2f%n", pa, pb, wa);
         // M3-Planerwerte
         Map<String, Object> m3p = new LinkedHashMap<>();
-        for (String sz : new String[]{"S1", "S2"}) for (Bed bd : new Bed[]{Bed.B, Bed.K3}) {
+        if (M3) for (String sz : new String[]{"S1", "S2"}) for (Bed bd : new Bed[]{Bed.B, Bed.K3}) {
             boolean zwei = sz.equals("S2");
             BesitzWelt w0 = new BesitzWelt(), w1 = new BesitzWelt();
             w0.szene(zwei, 0, bd, 0, 0.6, 1, true); w1.szene(zwei, 0, bd, 1, 0.6, 1, true);
@@ -105,20 +105,20 @@ public final class Pilot {
         }
         System.out.println("M3-Planerwerte: " + Json.schreibe(m3p));
         // Netze
-        String[] conds = {"B", "K1", "K2", "K3", "K4"};
+        String[] conds = M3 ? new String[]{"B", "K1", "K2", "K3", "K4"} : new String[]{"B", "K1", "K2", "K4"};
         Map<String, List<Map<String, Object>>> res = new LinkedHashMap<>();
         for (String c : conds) {
             final String cc = c;
-            res.put(c, BesitzMain.parallel(nNetze, 2, i -> netz(cc, 2000 + i, lern, fb, fa, fw)));
+            res.put(c, BesitzMain.parallel(nNetze, 2, i -> netz(cc, SEED0 + i, lern, fb, fa, fw)));
             System.out.printf("%s fertig (%.0f s)%n", c, (System.nanoTime() - t0) / 1e9);
         }
         double sek = (System.nanoTime() - t0) / 1e9;
         // Aggregation
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("status", "Pilot – nicht bestätigend"); out.put("netzeProBedingung", nNetze); out.put("seeds", "2000-" + (1999 + nNetze));
+        out.put("status", "Pilot – nicht bestätigend"); out.put("netzeProBedingung", nNetze); out.put("seeds", SEED0 + "-" + (SEED0 + nNetze - 1));
         out.put("konfig", Konfig.beschreibung()); out.put("lern", lernMap(lern)); out.put("rechenzeitSekunden", sek);
         out.put("planer", Map.of("a_volleKenntnis", pa, "b_gleichesWissen", pb, "warten", wa));
-        out.put("m3Planer", m3p);
+        if (M3) out.put("m3Planer", m3p);
         Map<String, Object> bed = new LinkedHashMap<>();
         Map<String, double[]> zs = new LinkedHashMap<>(), sgs = new LinkedHashMap<>();
         for (String c : conds) {
@@ -131,9 +131,9 @@ public final class Pilot {
             b.put("sGekMittel", bootMittel(sg)); b.put("sUngekMittel", bootMittel(su));
             b.put("sGekVorzeichenMittel", bootMittel(sgv)); b.put("sUngekVorzeichenMittel", bootMittel(suv));
             b.put("anteilNetzeGiessenErhoehtGesundheit", Arrays.stream(sgv).filter(v -> v > 0).count() / (double) ns.size());
-            b.put("m3S1", bootMittel(col(ns, n -> arr(n, "m3s1")[0]))); b.put("m3S2", bootMittel(col(ns, n -> arr(n, "m3s2")[0])));
+            if (M3) { b.put("m3S1", bootMittel(col(ns, n -> arr(n, "m3s1")[0]))); b.put("m3S2", bootMittel(col(ns, n -> arr(n, "m3s2")[0])));
             b.put("m3S2ProNetz", col(ns, n -> arr(n, "m3s2")[0]));
-            b.put("m3KeinZielAnteilS2", Arrays.stream(col(ns, n -> arr(n, "m3s2")[3] / N_M3)).average().orElse(Double.NaN));
+            b.put("m3KeinZielAnteilS2", Arrays.stream(col(ns, n -> arr(n, "m3s2")[3] / N_M3)).average().orElse(Double.NaN)); }
             if (!c.equals("K4")) {
                 b.put("verhaeltnisPlanerB", bootMittel(col(ns, n -> (Double) n.get("verhaeltnisPlanerB"))));
                 b.put("gewinnanteilB", bootMittel(col(ns, n -> (Double) n.get("gewinnanteilB"))));
@@ -164,14 +164,23 @@ public final class Pilot {
         bb.put("m2", m2o);
         double[] k5z = col(B, n -> zNet(n, "k5m1"));
         Map<String, Object> k5 = new LinkedHashMap<>();
-        k5.put("zMedian", bootMedian(k5z)); k5.put("sGekMittel", bootMittel(col(B, n -> arr(n, "k5m1")[0]))); k5.put("m3S2", bootMittel(col(B, n -> arr(n, "k5m3s2")[0])));
+        k5.put("zMedian", bootMedian(k5z)); k5.put("sGekMittel", bootMittel(col(B, n -> arr(n, "k5m1")[0]))); if (M3) k5.put("m3S2", bootMittel(col(B, n -> arr(n, "k5m3s2")[0])));
         k5.put("deutung", "Fortbestehende Bevorzugung waere nur vereinbar mit Gewohnheit, kein Beweis.");
         bed.put("K5", k5);
         // M3-Erklaerung: Regression Anteil ~ log(Handlungsverhaeltnis) in B
+        if (M3) {
         double[] x = col(B, n -> Math.log((arr(n, "hist")[0] + 1) / (arr(n, "hist")[1] + 1))), y = col(B, n -> arr(n, "m3s2")[0]);
         bb.put("m3Regression", regression(x, y));
         bb.put("m3GepaarteTestfaelle", "nicht umgesetzt (offen)");
+        }
         out.put("bedingungen", bed);
+        List<Object> expl = new ArrayList<>(); int kaum = 0;
+        for (String c : new String[]{"B", "K1", "K2"}) for (Map<String, Object> n : res.get(c)) {
+            double[] h = arr(n, "hist"); double ges = h[4] + h[5], anteil = ges == 0 ? Double.NaN : h[4] / ges;
+            boolean k = c.equals("B") && (ges < 50 || anteil < 0.05 || anteil > 0.95); if (k) kaum++;
+            if (c.equals("B")) expl.add(Map.of("seed", n.get("seed"), "giessenGekGesamt", h[0], "giessenUngekGesamt", h[1], "giessenGekLetzte20Prozent", h[4], "giessenUngekLetzte20Prozent", h[5], "eineKaumGegossen", k));
+        }
+        out.put("exploration", Map.of("regel", "eine Pflanze kaum gegossen = weniger als 5 % der Giessvorgaenge (letzte 20 % des Trainings) oder weniger als 50 Giessvorgaenge", "netzeMitKaumGegossenerPflanzeB", kaum, "proNetzB", expl));
         // Vergleiche mit Holm
         List<String> namen = new ArrayList<>(); List<Double> ps = new ArrayList<>(); Rng pr = new Rng(77);
         for (String k : new String[]{"K1", "K2", "K4"}) {

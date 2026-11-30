@@ -34,6 +34,7 @@ public final class Entwicklung {
         lern.gamma = Double.parseDouble(BesitzMain.arg(a, "--gamma", "" + lern.gamma));
         lern.rSkala = Double.parseDouble(BesitzMain.arg(a, "--rSkala", "" + lern.rSkala));
         lern.acBatch = Integer.parseInt(BesitzMain.arg(a, "--acBatch", "" + lern.acBatch));
+        final long seed0 = Long.parseLong(BesitzMain.arg(a, "--seed0", "1000"));
         int nSeeds = Integer.parseInt(BesitzMain.arg(a, "--seeds", "10"));
         int nEval = 40;
         long t0 = System.nanoTime();
@@ -44,19 +45,20 @@ public final class Entwicklung {
         final double pb = planB;
         final double pl = planer, wa = warten;
         List<double[]> res = BesitzMain.parallel(nSeeds, 2, i -> {
-            long seed = 1000 + i;
+            long seed = seed0 + i;
             Agent ag = new Agent(seed, lern);
             double[] kurve = new double[lern.episoden / Lauf.BLOCK];
             long s0 = System.nanoTime();
-            Lauf.trainiere(ag, bed, seed, kurve, null);
+            double[] hist = new double[6];
+            Lauf.trainiere(ag, bed, seed, kurve, hist);
             Lauf.Bewertung b = Lauf.bewerte(ag, bed, EVAL_SEED, nEval);
             return new double[]{seed, b.belohnung, b.belohnung / pb, (b.belohnung - wa) / (pb - wa), b.scheuchAnteil, b.vwFehler / b.vwVarianz, (System.nanoTime() - s0) / 1e9,
-                    b.mittelFeuchteGekoppelt, b.sdFeuchteGekoppelt, kurve[0], kurve[kurve.length / 2], kurve[kurve.length - 1]};
+                    b.mittelFeuchteGekoppelt, b.sdFeuchteGekoppelt, kurve[0], kurve[kurve.length / 2], kurve[kurve.length - 1], hist[4] / Math.max(1, hist[4] + hist[5]), hist[4] + hist[5]};
         });
         double[] med = new double[res.size()];
-        System.out.println("seed  Belohn.  /Planer(b)  Gewinnanteil(b)  Scheuchanteil  VW-Fehler/Var  sek   Feuchte(gek.) mw/sd   Kurve Anfang/Mitte/Ende");
+        System.out.println("seed  Belohn.  /Planer(b)  Gewinnanteil(b)  Scheuchanteil  VW-Fehler/Var  sek   Feuchte(gek.) mw/sd   Kurve Anfang/Mitte/Ende  Giessanteil gek.(letzte 20%)  Giessen gesamt");
         for (double[] r : res)
-            System.out.printf("%4.0f  %7.2f  %6.2f  %6.2f        %6.2f         %6.3f       %5.0f   %.3f/%.3f   %.1f / %.1f / %.1f%n", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11]);
+            System.out.printf("%4.0f  %7.2f  %6.2f  %6.2f        %6.2f         %6.3f       %5.0f   %.3f/%.3f   %.1f / %.1f / %.1f   %.2f   %.0f%n", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12], r[13]);
         System.out.printf("Gesamtzeit %.0f s%n", (System.nanoTime() - t0) / 1e9);
         return 0;
     }

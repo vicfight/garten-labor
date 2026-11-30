@@ -18,6 +18,7 @@ public final class BesitzMain {
 
     public static int main(Path basis, String[] a) throws Exception {
         for (String s : a) {
+            if (s.equals("--v2")) return Machbar.main(basis, a);
             if (s.equals("--entwicklung")) return Entwicklung.main(basis, a);
             if (s.equals("--pilot")) return Pilot.main(basis, a);
         }

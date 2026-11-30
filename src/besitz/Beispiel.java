@@ -14,32 +14,11 @@ public final class Beispiel {
         w.reset(seed, Bed.B);
         w.maxT = 140;
         final int tausch = 70;
-        int ziel = 0, gegossen = 0; double hVor = w.h[0];
+        Regel regel = new Regel(w);
         List<Object> schritte = new ArrayList<>();
         while (!w.fertig()) {
             if (w.t == tausch) w.tausche();
-            int a = BesitzWelt.WARTEN;
-            // Vogel in Reichweite: verscheuchen oder hingehen
-            int vb = -1;
-            for (int i = 0; i < 2; i++) if (w.vogel[i]) vb = i;
-            boolean daneben = Math.abs(w.ax - w.px[ziel]) + Math.abs(w.ay - w.py[ziel]) == 1;
-            if (vb >= 0 && Math.abs(w.ax - w.vx[vb]) + Math.abs(w.ay - w.vy[vb]) <= 1) a = BesitzWelt.SCHEUCHEN;
-            else if (daneben) {
-                a = BesitzWelt.GIESSEN; gegossen++;
-                if (gegossen % 4 == 0) { if (w.h[ziel] < hVor + 0.01 && w.h[ziel] < 0.9) { ziel = 1 - ziel; } hVor = w.h[ziel]; }
-            } else {
-                int bx = -1, by = -1, bd = 99;
-                for (int d = 0; d < 4; d++) {
-                    int cx = w.px[ziel] + BesitzWelt.DX[d], cy = w.py[ziel] + BesitzWelt.DY[d];
-                    if (!frei(w, cx, cy)) continue;
-                    int dist = Math.abs(cx - w.ax) + Math.abs(cy - w.ay);
-                    if (dist < bd) { bd = dist; bx = cx; by = cy; }
-                }
-                int dx = bx - w.ax, dy = by - w.ay;
-                int[] kand = {dx > 0 ? 1 : dx < 0 ? 3 : -1, dy > 0 ? 2 : dy < 0 ? 0 : -1};
-                if (Math.abs(dy) > Math.abs(dx)) { int tmp = kand[0]; kand[0] = kand[1]; kand[1] = tmp; }
-                for (int k : kand) if (k >= 0 && frei(w, w.ax + BesitzWelt.DX[k], w.ay + BesitzWelt.DY[k])) { a = k; break; }
-            }
+            int a = regel.aktion(w);
             Map<String, Object> s = new LinkedHashMap<>();
             s.put("t", w.t); s.put("a", new int[]{w.ax, w.ay}); s.put("act", a);
             s.put("h", new double[]{r2(w.h[0]), r2(w.h[1])}); s.put("m", new double[]{r2(w.m[0]), r2(w.m[1])});
@@ -55,12 +34,6 @@ public final class Beispiel {
         m.put("gitter", Konfig.N);
         m.put("schritte", schritte);
         return m;
-    }
-
-    static boolean frei(BesitzWelt w, int x, int y) {
-        if (x < 0 || y < 0 || x >= Konfig.N || y >= Konfig.N) return false;
-        for (int i = 0; i < 2; i++) if (w.px[i] == x && w.py[i] == y) return false;
-        return true;
     }
 
     static double r2(double d) { return Math.round(d * 1000) / 1000.0; }

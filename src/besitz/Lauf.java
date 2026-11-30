@@ -26,7 +26,7 @@ public final class Lauf {
                 ag.beobachteTakt(phi, a, w.reward, obs2, w.fertig(), w.dH, true, true, null);
                 sum += w.reward;
                 if (hist != null) {
-                    if (w.zuwendung >= 0) hist[w.zuwendung == w.etikett ? 0 : 1]++;
+                    if (w.zuwendung >= 0) { hist[w.zuwendung == w.etikett ? 0 : 1]++; if (ep >= 0.8 * ag.p.episoden) hist[w.zuwendung == w.etikett ? 4 : 5]++; }
                     hist[2] += w.w[w.etikett] * w.h[w.etikett]; hist[3] += w.w[1 - w.etikett] * w.h[1 - w.etikett];
                 }
             }

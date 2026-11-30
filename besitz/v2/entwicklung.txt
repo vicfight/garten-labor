@@ -1,0 +1,10 @@
+Versuch 2, Entwicklung (Seeds 1010-1013 von 1010-1019 gelaufen), Fenster 24, 20000 Episoden (Trainingsmaximum), nur Aufgabenbelohnung.
+Planer(a) 99.99, Planer(b) 99.92, Warten 50.65 (40 Bewertungsepisoden, Seeds 800000+)
+seed  Belohnung  /Planer(b)  Gewinnanteil  Giessanteil gek.(letzte 20%)
+1010  69.69  0.70  0.39  0.78
+1011  63.76  0.64  0.27  0.74
+1012  73.67  0.74  0.47  0.72
+1013  74.00  0.74  0.47  0.69
+Lernparameter unveraendert aus Versuch 1 (lrPol 0.0003 Adam, gamma 0.97, Entropie 0.01, rSkala 0.3, acBatch 16, hidden 48); keine weitere Abstimmung.
+Konstanten ungekoppelte Pflanze: Mittel 0.84, Streuung 0.34 (aus Feuchte der gekoppelten Pflanze unter dem Regelagenten: 0.86 / 0.31), Kappa 0.03.
+Sockel: typische |dH| (Zufallsagent) 0.028 -> s = 0.00028.

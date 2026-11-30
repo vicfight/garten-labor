@@ -38,14 +38,17 @@ public final class Konfig {
     public static int VW_IN = PHI + AKTIONEN;      // Vorwaertsmodell: Eingang + gewaehlte Aktion
 
     /** Versuch 2: Giessen wirkt deutlicher und schneller; keine Voegel; ungekoppelte Pflanze mit langsamem Zufallsprozess (kleines Schrittrauschen). */
-    public static final double V2_MU = 0.50, V2_SD = 0.35, V2_TYPISCH_DH = 0.1;   // werden vor dem Pilot aus Entwicklungslaeufen festgelegt (siehe besitz/v2/konfig.txt)
+    public static final double V2_MU = 0.84, V2_SD = 0.34, V2_TYPISCH_DH = 0.028;   // werden vor dem Pilot aus Entwicklungslaeufen festgelegt (siehe besitz/v2/konfig.txt)
+
+    /** Trainingsmaximum Versuch 2 (vorab festgelegt). */
+    public static final int TRAIN_MAX_V2 = 20000;
 
     public static void setze(int version, int fenster) {
         VERSION = version; FENSTER = fenster;
         if (version == 1) {
             T = 60; WASSER = 0.30; VERDUNSTUNG = 0.05; FOLGE = 0.20; P_VOGEL = 0.03; KAPPA = 0.10; MU = 0.50; SD = 0.35; TYPISCH_DH = 0.022; EDIM = OBS + AKTIONEN;
         } else {
-            T = 40; WASSER = 0.40; VERDUNSTUNG = 0.05; FOLGE = 0.60; P_VOGEL = 0.0; KAPPA = 0.03; MU = V2_MU; SD = V2_SD; TYPISCH_DH = V2_TYPISCH_DH; EDIM = 4 + 2 + AKTIONEN + 2;
+            T = 60; WASSER = 0.40; VERDUNSTUNG = 0.05; FOLGE = 0.60; P_VOGEL = 0.0; KAPPA = 0.03; MU = V2_MU; SD = V2_SD; TYPISCH_DH = V2_TYPISCH_DH; EDIM = 4 + 2 + AKTIONEN + 2;
         }
         SOCKEL = 0.01 * TYPISCH_DH;
         PHI = OBS + FENSTER * EDIM; VW_IN = PHI + AKTIONEN;
