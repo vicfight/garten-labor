@@ -206,4 +206,62 @@ public final class RTests {
         boolean null0 = true; for (double v : rv) null0 &= v == 0;
         check.accept(null0, "Lesekopf: leerer Speicher -> r = 0");
     }
+
+    static RAgent.Lern gLern() { RAgent.Lern l = new RAgent.Lern(); l.spuren = true; l.lehrplan = true; l.puffer = 400; l.vwAnlauf = 64; l.episoden = 10; return l; }
+
+    /** Regulation-G Aufgabe 3: RAgentG. */
+    public static void g3(BiConsumer<Boolean, String> check) {
+        int npl = RK.NPL; RK.NPL = 2;
+        // Episodengrenze und Kapazitaet: volle Episode mit Lernen, Laenge t+1 bei Schritt t, nach neueEpisode() leer
+        RAgentG ag = new RAgentG(3, gLern(), true, 48);
+        RWelt w = new RWelt(); double[] o = new double[RK.OBS], o2 = new double[RK.OBS];
+        boolean laenge = true, leer = true, kein = true; int maxLen = 0;
+        for (int ep = 0; ep < 3; ep++) {
+            w.reset(500 + ep, Bed.R, false); ag.neueEpisode(); leer &= ag.speicher.laenge() == 0; int t = 0;
+            try {
+                while (!w.fertig()) {
+                    w.beobachte(o); double[] phi = ag.phi(o); laenge &= ag.speicher.laenge() == t + 1; maxLen = Math.max(maxLen, ag.speicher.laenge());
+                    int a = ag.waehle(phi); w.schritt(a); w.beobachte(o2);
+                    ag.beobachteTakt(phi, a, w.reward, o2, w.fertig(), w.dH, w.slip, true, true, null); t++;
+                }
+            } catch (RuntimeException e) { kein = false; }
+        }
+        check.accept(leer && laenge && kein, "RAgentG: Episodengrenze (neueEpisode leert; Schritt t -> Laenge t+1; kein Lesen aus der Vorepisode)");
+        check.accept(kein && maxLen == RK.T, "RAgentG: Kapazitaet T+1 reicht, Speicher nie voll (max. Laenge " + maxLen + " bei T = " + RK.T + ")");
+        double[] w0 = new RAgentG(3, gLern(), true, 48).kopf.gewichte(), w1 = ag.kopf.gewichte(); boolean fin = true; for (double v : w1) fin &= Double.isFinite(v);
+        check.accept(fin && !Arrays.equals(w0, w1), "RAgentG: Lesekopf lernt online (Gewichte veraendert, endlich)");
+        // keine Zukunft: r_t haengt nur von Schritten <= t ab
+        RAgent.Lern l = gLern(); RAgentG a1 = new RAgentG(8, l, true, 48), a2 = new RAgentG(8, l, true, 48);
+        Rng rr = new Rng(2); int K = 12, N = 25; double[][] sa = new double[N + 1][RK.OBS], sb = new double[N + 1][RK.OBS];
+        for (int t = 0; t <= N; t++) for (int j = 0; j < RK.OBS; j++) { sa[t][j] = rr.nextDouble(); sb[t][j] = t <= K ? sa[t][j] : rr.nextDouble(); }
+        double[][] ra = gR(a1, sa, N), rb = gR(a2, sb, N);
+        boolean frueh = true, spaet = false;
+        for (int t = 0; t <= N; t++) { boolean gl = Arrays.equals(ra[t], rb[t]); if (t <= K) frueh &= gl; else spaet |= !gl; }
+        check.accept(frueh && spaet, "RAgentG: keine Zukunft (r_t unveraendert, wenn nur Schritte nach t geaendert werden; spaetere r aendern sich)");
+        // Sperre
+        RAgentG sg = new RAgentG(5, gLern(), true, 48); sg.sperre = true; w.reset(77, Bed.R, false); sg.neueEpisode(); boolean nul = true, gueltig = true, ok = true;
+        try {
+            for (int t = 0; t < 40 && !w.fertig(); t++) {
+                w.beobachte(o); double[] phi = sg.phi(o); for (int j = sg.phiBasis; j < sg.phiDim; j++) nul &= phi[j] == 0;
+                int a = sg.waehle(phi); gueltig &= a >= 0 && a < RK.AKT; w.schritt(a); w.beobachte(o2);
+                sg.beobachteTakt(phi, a, w.reward, o2, w.fertig(), w.dH, w.slip, true, true, null);
+            }
+        } catch (RuntimeException e) { ok = false; }
+        check.accept(nul && gueltig && ok, "RAgentG: Sperre (r = 0) liefert gueltige Aktionen und wirft keinen Fehler, auch beim Lernen");
+        // Kapazitaet K gegen G
+        RAgentG kk = new RAgentG(1, gLern(), false, RAgentG.HIDDEN_K), gg = new RAgentG(1, gLern(), true, 48);
+        double rel = Math.abs(kk.gewichtsZahl() - gg.gewichtsZahl()) / (double) gg.gewichtsZahl();
+        check.accept(rel <= 0.05 && kk.speicher == null && kk.phiDim == kk.phiBasis, "RAgentG: Gewichtszahl K (" + kk.gewichtsZahl() + ") innerhalb +-5 % von G (" + gg.gewichtsZahl() + "), K ohne Speicher");
+        RK.NPL = npl;
+    }
+
+    /** Fuettert den Agenten mit fester Beobachtungsfolge und festen Aktionen (ohne Lernen); liefert r_t (Anteil von phi). */
+    static double[][] gR(RAgentG ag, double[][] obs, int n) {
+        ag.neueEpisode(); double[][] r = new double[n + 1][]; double[] dH = new double[3];
+        for (int t = 0; t <= n; t++) {
+            double[] phi = ag.phi(obs[t]); r[t] = Arrays.copyOfRange(phi, ag.phiBasis, ag.phiDim);
+            if (t < n) ag.beobachteTakt(phi, t % RK.AKT, 0, obs[t + 1], false, dH, false, false, false, null);
+        }
+        return r;
+    }
 }
