@@ -1,1 +1,1 @@
-regulation --g-lerntor
+regulation --g-pilot
