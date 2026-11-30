@@ -288,4 +288,50 @@ public final class RTests {
         check.accept(Arrays.equals(k1, k2) && Arrays.equals(RLauf.bewerte(ra, Bed.R, false, 5000, 3), RLaufG.bewerte(kg, Bed.R, false, 5000, 3)), "RAgentG ohne Gedaechtnis (hidden 48) ist bitgleich zu RAgent");
         RK.NPL = npl;
     }
+
+    /** Regulation-G Aufgabe 5: Cache-Fortsetzung, Wechselwirkungstest, Gewichtszahlen. */
+    public static void g5(BiConsumer<Boolean, String> check) {
+        // Wechselwirkungstest mit synthetischen Z-Werten
+        int n = 20; double pEff = 0, pNull = 0; int reps = 10;
+        for (int rep = 0; rep < reps; rep++) {
+            Rng r = new Rng(900 + rep);
+            double[][] eff = new double[4][n], nul = new double[4][n];   // 0: G-RW, 1: Basis-RW, 2: G-RZ, 3: Basis-RZ
+            for (int i = 0; i < n; i++) for (int k = 0; k < 4; k++) {
+                double e = 0.3 * (r.nextDouble() * 2 - 1) + 0.3 * (r.nextDouble() * 2 - 1);
+                nul[k][i] = StrictMath.exp(e); eff[k][i] = StrictMath.exp(e + (k == 2 ? 0.8 : 0));   // Interaktion: nur G in RZ hoeher
+            }
+            pEff = Math.max(pEff, RPilotG.interaktionP(eff[2], eff[3], eff[0], eff[1], new Rng(5), 2000));
+            pNull += RPilotG.interaktionP(nul[2], nul[3], nul[0], nul[1], new Rng(5), 2000) / reps;
+        }
+        check.accept(pEff < 0.05, "RPilotG: Wechselwirkungstest findet eingebauten Effekt (groesstes p ueber " + reps + " Wiederholungen " + pEff + ")");
+        check.accept(pNull > 0.2, "RPilotG: Wechselwirkungstest ohne Effekt: mittleres p " + pNull + " > 0,2");
+        // Gewichtszahlen
+        int npl = RK.NPL; RK.NPL = 2; RAgent.Lern l = gLern();
+        RAgentG g = new RAgentG(1, l, true, 48); RAgent b = new RAgent(1, l);
+        int bas = b.pol.nIn * b.pol.nH + b.pol.nH + b.pol.nH * b.pol.nOut + b.pol.nOut + b.vw.nIn * b.vw.nH + b.vw.nH + b.vw.nH * b.vw.nOut + b.vw.nOut;
+        check.accept(g.gewichtsZahl() == 25980 && bas == 16380 && new RAgentG(1, l, false, RAgentG.HIDDEN_K).gewichtsZahl() == 25928, "RPilotG: Gewichtszahlen G 25980, K 25928, Basis 16380 (" + g.gewichtsZahl() + ", " + bas + ")");
+        // Cache-Fortsetzung
+        String alt = System.getProperty("garten.eps"); System.setProperty("garten.eps", "30"); java.nio.file.Path tmp = null;
+        try {
+            tmp = java.nio.file.Files.createTempDirectory("g-pilot");
+            String[] arg = {"--g-pilot", "--netze", "2", "--max", "2"};
+            RPilotG.main(tmp, arg);
+            java.nio.file.Path dir = tmp.resolve("regulation/g/pilot/cache");
+            String[] f = {"G-RW-7200.json", "G-RW-7201.json"}; byte[][] by = new byte[2][]; long[] mt = new long[2];
+            for (int i = 0; i < 2; i++) { by[i] = java.nio.file.Files.readAllBytes(dir.resolve(f[i])); mt[i] = java.nio.file.Files.getLastModifiedTime(dir.resolve(f[i])).toMillis(); }
+            boolean zwei = java.nio.file.Files.list(dir).count() == 2;
+            RPilotG.main(tmp, arg);   // setzt fort: naechste zwei Netze
+            boolean gleich = true, vier = java.nio.file.Files.list(dir).count() == 4;
+            for (int i = 0; i < 2; i++) gleich &= Arrays.equals(by[i], java.nio.file.Files.readAllBytes(dir.resolve(f[i]))) && mt[i] == java.nio.file.Files.getLastModifiedTime(dir.resolve(f[i])).toMillis();
+            check.accept(zwei && vier && gleich, "RPilotG: Cache-Fortsetzung: erste Netze bytegleich und nicht neu gerechnet, Lauf setzt mit den naechsten fort");
+            Map<String, Object> frisch = RPilotG.netz("G", "RW", 7200), cached = util.Json.obj(util.Json.lies(new String(by[0], java.nio.charset.StandardCharsets.UTF_8)));
+            frisch.remove("sek"); cached.remove("sek");
+            check.accept(util.Json.schreibe(frisch).equals(util.Json.schreibe(cached)), "RPilotG: Netz aus dem Cache = frisch gerechnetes Netz (bitgleiche Ergebnisse, ohne Zeit)");
+        } catch (Exception e) { check.accept(false, "RPilotG: Cache-Fortsetzung: " + e); }
+        finally {
+            if (alt == null) System.clearProperty("garten.eps"); else System.setProperty("garten.eps", alt);
+            if (tmp != null) try (var w = java.nio.file.Files.walk(tmp)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(q -> q.toFile().delete()); } catch (java.io.IOException e) { /* egal */ }
+            RK.NPL = npl;
+        }
+    }
 }

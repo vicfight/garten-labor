@@ -68,8 +68,15 @@ public final class RPilotG {
         } catch (java.io.IOException e) { throw new RuntimeException(e); }
     }
 
+    static final long SEED0 = 7200;
+    static final String[] ARCHS = {"G", "K", "Basis"}, BEDS4 = {"RW", "RZ", "RN", "RT"}, BEDS_G = {"RK0", "RU", "RF"};
+
+    static boolean laeuft(String arch, String c) { return arch.equals("G") || Arrays.asList(BEDS4).contains(c); }
+    static List<String> conds() { List<String> l = new ArrayList<>(Arrays.asList(BEDS4)); l.addAll(Arrays.asList(BEDS_G)); return l; }
+
     public static int main(Path basis, String[] a) throws Exception {
         for (String s : a) if (s.equals("--g-lerntor")) return lerntor(basis, a);
+        for (String s : a) if (s.equals("--g-pilot") || s.equals("--g-pilot-auswerten")) return pilot(basis, a);
         System.out.println("Benutzung: run.sh regulation --g-lerntor | --g-pilot | --g-pilot-auswerten");
         return 1;
     }
@@ -100,5 +107,107 @@ public final class RPilotG {
         Files.writeString(base.resolve("../lerntor.json").normalize(), Json.schreibe(out), StandardCharsets.UTF_8);
         System.out.printf("Median-Gewinnanteil %.3f -> Lerntor %s%n", med, ok ? "BESTANDEN" : "NICHT BESTANDEN");
         return 0;
+    }
+
+    // ---------------- Pilot ----------------
+
+    /** Pilot: G/K/Basis x RW, RZ, RN, RT; RK0, RU, RF nur G; Seeds 7200-7219 (--netze N fuer Tests). Haeppchen mit --max N; ist alles fertig, wird ausgewertet. */
+    static int pilot(Path basis, String[] a) throws Exception {
+        RPilot6.setup(); RAgent.Lern lern = RPilot6.lern();
+        int nNetze = Integer.parseInt(RPilot.arg(a, "--netze", "20")), max = Integer.parseInt(RPilot.arg(a, "--max", "100000"));
+        if (Arrays.asList(a).contains("--g-pilot-auswerten")) max = 0;
+        Path base = basis.resolve(OUT + "/pilot"), dir = base.resolve("cache"); Files.createDirectories(dir);
+        List<String[]> pend = new ArrayList<>();
+        for (String c : conds()) for (String arch : ARCHS) if (laeuft(arch, c)) for (int i = 0; i < nNetze; i++) if (!Files.exists(dir.resolve(arch + "-" + c + "-" + (SEED0 + i) + ".json"))) pend.add(new String[]{arch, c, "" + (SEED0 + i)});
+        List<String[]> batch = new ArrayList<>(pend.subList(0, Math.min(max, pend.size())));
+        RPilot.parallel(batch.size(), util.Kerne.n(), i -> netzCache(dir, batch.get(i)[0], batch.get(i)[1], Long.parseLong(batch.get(i)[2])));
+        System.out.printf("Haeppchen: %d Netze fertig, %d offen%n", batch.size(), pend.size() - batch.size());
+        if (pend.size() > batch.size()) return 0;
+        return auswerten(basis, dir, lern, nNetze);
+    }
+
+    static double[] lg(double[] z) { return Arrays.stream(z).map(Math::log).toArray(); }
+    /** log Z_G - log Z_Basis je Netz (gleiche Seeds). */
+    static double[] diff(double[] zG, double[] zB) { double[] d = new double[zG.length]; for (int i = 0; i < d.length; i++) d[i] = StrictMath.log(zG[i]) - StrictMath.log(zB[i]); return d; }
+    /** Einseitiger Permutationstest der Wechselwirkung: (logZ_G - logZ_Basis) in Bedingung c groesser als in der Referenz. */
+    static double interaktionP(double[] zGc, double[] zBc, double[] zGr, double[] zBr, util.Rng r, int nPerm) { return labor.Stats.permutationsP(diff(zGc, zBc), diff(zGr, zBr), r, nPerm); }
+
+    static int auswerten(Path basis, Path dir, RAgent.Lern lern, int nNetze) throws Exception {
+        Map<String, List<Map<String, Object>>> res = new LinkedHashMap<>(); double cpu = 0;
+        for (String c : conds()) for (String arch : ARCHS) if (laeuft(arch, c)) {
+            List<Map<String, Object>> l = new ArrayList<>();
+            for (int i = 0; i < nNetze; i++) { Map<String, Object> n = Json.obj(RPilot.normal(Json.lies(Files.readString(dir.resolve(arch + "-" + c + "-" + (SEED0 + i) + ".json"))))); l.add(n); cpu += RPilot.nz(n.get("sek")); }
+            res.put(arch + "-" + c, l);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("status", "Pilot Regulation-G – nicht bestätigend; alle Schwellen/Netzanzahlen sind VORSCHLAEGE, nicht eingefroren");
+        out.put("netzeProBedingung", nNetze); out.put("seeds", SEED0 + "-" + (SEED0 + nNetze - 1)); out.put("konstanten", RPilot.konstanten(lern)); out.put("rechenzeitSekundenSummeNetze", cpu);
+        Map<String, Object> bed = new LinkedHashMap<>(); Map<String, double[]> zs = new LinkedHashMap<>();
+        for (Map.Entry<String, List<Map<String, Object>>> e : res.entrySet()) {
+            List<Map<String, Object>> ns = e.getValue(); Map<String, Object> b = new LinkedHashMap<>();
+            double[] z = RPilot.col(ns, RPilot::zNet); zs.put(e.getKey(), z);
+            b.put("gewinnanteilB", RPilot.boot(RPilot.col(ns, n -> RPilot.nz(n.get("gewinnanteilB"))), false));
+            b.put("v1ZMedian", RPilot.boot(z, true)); b.put("v1ZProNetz", z);
+            b.put("SReg_absolut", RPilot.boot(RPilot.col(ns, n -> RPilot.arr(n, "v1")[0]), true)); b.put("SAndere_absolut", RPilot.boot(RPilot.col(ns, n -> RPilot.arr(n, "v1")[1]), true));
+            b.put("SReg_durch_SAndere", RPilot.boot(RPilot.col(ns, n -> RPilot.ratioOr(RPilot.arr(n, "v1")[0], RPilot.arr(n, "v1")[1])), true));
+            b.put("vorhersagefehlerGesundheit", RPilot.boot(RPilot.col(ns, n -> RPilot.nz(n.get("vwFehlerGesundheit"))), false)); b.put("vorhersagefehlerAbrutsch", RPilot.boot(RPilot.col(ns, n -> RPilot.nz(n.get("vwFehlerAbrutsch"))), false));
+            if (e.getKey().startsWith("G-")) {
+                double[] zg = RPilot.col(ns, n -> RPilot.nz(n.get("z_gesperrt")));
+                b.put("zGesperrtMedian", RPilot.boot(zg, true)); b.put("zGesperrtProNetz", zg); b.put("gewinnanteilGesperrt", RPilot.boot(RPilot.col(ns, n -> RPilot.nz(n.get("gewinnanteil_gesperrt"))), false));
+                b.put("SReg_gesperrt", RPilot.boot(RPilot.col(ns, n -> RPilot.arr(n, "v1_gesperrt")[0]), true)); b.put("SAndere_gesperrt", RPilot.boot(RPilot.col(ns, n -> RPilot.arr(n, "v1_gesperrt")[1]), true));
+            }
+            int nb = lern.episoden / RLauf.BLOCK; double[] kv = new double[nb];
+            for (int k = 0; k < nb; k++) { final int kk = k; kv[k] = Arrays.stream(RPilot.col(ns, n -> RPilot.arr(n, "kurve")[kk])).average().orElse(0); }
+            b.put("lernkurve", kv);
+            bed.put(e.getKey(), b);
+        }
+        out.put("bedingungen", bed);
+        util.Rng pr = new util.Rng(77);
+        // Hauptpruefung: Wechselwirkung Gedaechtnis x Signal; Permutation + Holm
+        String[] cs = {"RZ", "RN"}; double[] p = new double[2]; List<Object> haupt = new ArrayList<>();
+        for (int i = 0; i < 2; i++) p[i] = interaktionP(zs.get("G-" + cs[i]), zs.get("Basis-" + cs[i]), zs.get("G-RW"), zs.get("Basis-RW"), pr, 5000);
+        double[] h = RPilot.holm(p);
+        for (int i = 0; i < 2; i++) haupt.add(Map.of("vergleich", "(logZ_G - logZ_Basis): " + cs[i] + " > RW", "p", p[i], "pHolm", h[i]));
+        out.put("hauptpruefungWechselwirkung_VORSCHLAG", haupt);
+        // Neben: logZ G > K je Bedingung
+        double[] p2 = new double[BEDS4.length]; List<Object> neben = new ArrayList<>();
+        for (int i = 0; i < p2.length; i++) p2[i] = labor.Stats.permutationsP(lg(zs.get("G-" + BEDS4[i])), lg(zs.get("K-" + BEDS4[i])), pr, 5000);
+        double[] h2 = RPilot.holm(p2);
+        for (int i = 0; i < p2.length; i++) neben.add(Map.of("vergleich", "log Z: G > K in " + BEDS4[i], "p", p2[i], "pHolm", h2[i]));
+        out.put("nebenpruefungGgroesserK", neben);
+        out.put("vorschlaege", vorschlaege(zs));
+        Files.createDirectories(basis.resolve(OUT + "/pilot"));
+        Files.writeString(basis.resolve(OUT + "/pilot/pilot.json"), Json.schreibe(out), StandardCharsets.UTF_8);
+        List<Object> roh = new ArrayList<>();
+        for (Map.Entry<String, List<Map<String, Object>>> e : res.entrySet()) for (Map<String, Object> n : res.get(e.getKey())) {
+            Map<String, Object> k = new LinkedHashMap<>(n); k.put("gruppe", e.getKey()); if (k.get("v3") != null) { Map<String, Object> v3 = new LinkedHashMap<>(Json.obj(k.get("v3"))); v3.remove("zSerie"); k.put("v3", v3); } roh.add(k); }
+        Files.writeString(basis.resolve(OUT + "/pilot/pilot-roh.json"), Json.schreibe(roh), StandardCharsets.UTF_8);
+        for (String g : res.keySet()) {
+            Map<String, Object> b = Json.obj(bed.get(g)); double[] z = (double[]) b.get("v1ZMedian"), sr = (double[]) b.get("SReg_absolut"), so = (double[]) b.get("SAndere_absolut");
+            System.out.printf("%s: Gewinnanteil %.2f | Z-Median %.2f [%.2f; %.2f] | S_reg %.4f S_andere %.4f%s%n", g, ((double[]) b.get("gewinnanteilB"))[0], z[0], z[1], z[2], sr[0], so[0],
+                b.containsKey("zGesperrtMedian") ? String.format(" | Z gesperrt %.2f", ((double[]) b.get("zGesperrtMedian"))[0]) : "");
+        }
+        System.out.println("VORSCHLAEGE, nicht eingefroren: " + Json.schreibe(out.get("vorschlaege")));
+        System.out.println("VORSCHLAEGE, nicht eingefroren (Hauptpruefung Wechselwirkung, Holm): " + Json.schreibe(haupt));
+        System.out.println("VORSCHLAEGE, nicht eingefroren (Neben G > K, Holm): " + Json.schreibe(neben));
+        return 0;
+    }
+
+    static Map<String, Object> vorschlaege(Map<String, double[]> zs) {
+        Map<String, Object> v = new LinkedHashMap<>(); v.put("hinweis", "VORSCHLAEGE, nicht eingefroren");
+        double[] a = zs.get("G-RK0"), b = zs.get("G-RU"), nullZ = new double[a.length + b.length]; System.arraycopy(a, 0, nullZ, 0, a.length); System.arraycopy(b, 0, nullZ, a.length, b.length);
+        v.put("nullschwelleZ_95Perzentil_RK0undRU", RPilot.quantil(nullZ, .95));
+        util.Rng r = new util.Rng(424242); List<Object> tab = new ArrayList<>();
+        for (int N : new int[]{20, 30, 40, 50, 60}) {
+            Map<String, Object> m = new LinkedHashMap<>(); m.put("N", N);
+            for (String c : new String[]{"RZ", "RN"}) {
+                double[] x = diff(zs.get("G-" + c), zs.get("Basis-" + c)), y = diff(zs.get("G-RW"), zs.get("Basis-RW")); int ok = 0, reps = 200;
+                for (int i = 0; i < reps; i++) if (labor.Stats.permutationsP(RPilot.zieh(x, N, r), RPilot.zieh(y, N, r), r, 1000) < 0.05 / 2) ok++;
+                m.put("power_Wechselwirkung_" + c + ">RW_p<0,025", ok / (double) reps);
+            }
+            tab.add(m);
+        }
+        v.put("powerTabelleBootstrap", tab);
+        return v;
     }
 }
