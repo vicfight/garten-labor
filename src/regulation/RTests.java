@@ -83,4 +83,19 @@ public final class RTests {
         RWelt fw = new RWelt(); fw.reset(5, Bed.R, true);
         check.accept(fw.ctrl == 0 && fw.reg == 0, "Regulation: RF legt die Rollen fest");
     }
+
+    static double[] mini(long seed) {
+        RAgent.Lern l = new RAgent.Lern(); l.episoden = 30; l.puffer = 400; l.vwAnlauf = 64;
+        RAgent ag = new RAgent(seed, l); RLauf.trainiere(ag, Bed.R, false, seed, null, null);
+        return RLauf.bewerte(ag, Bed.R, false, 5000, 2);
+    }
+
+    /** Gleiche Seeds mit 1 und 3 Kernen ergeben bitgleiche Ergebnisse. */
+    public static void kerne(BiConsumer<Boolean, String> check) {
+        try {
+            var a = RPilot.parallel(3, 1, i -> mini(4100 + i)); var b = RPilot.parallel(3, 3, i -> mini(4100 + i));
+            boolean gleich = true; for (int i = 0; i < 3; i++) gleich &= Arrays.equals(a.get(i), b.get(i));
+            check.accept(gleich, "Kerne: gleiche Seeds mit 1 und 3 Kernen ergeben bitgleiche Ergebnisse");
+        } catch (Exception e) { check.accept(false, "Kerne: " + e); }
+    }
 }

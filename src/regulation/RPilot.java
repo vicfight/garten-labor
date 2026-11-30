@@ -117,7 +117,7 @@ public final class RPilot {
         List<String[]> pend = new ArrayList<>();
         for (String c : CONDS) for (int i = 0; i < nNetze; i++) if (!Files.exists(dir.resolve(c + "-" + (SEED0 + i) + ".json"))) pend.add(new String[]{c, "" + (SEED0 + i)});
         List<String[]> batch = new ArrayList<>(pend.subList(0, Math.min(max, pend.size())));
-        parallel(batch.size(), 2, i -> { String c = batch.get(i)[0]; String pc = c.equals("RU") ? "R" : c; Map<String, Object> p = Json.obj(pl.get(pc));
+        parallel(batch.size(), util.Kerne.n(), i -> { String c = batch.get(i)[0]; String pc = c.equals("RU") ? "R" : c; Map<String, Object> p = Json.obj(pl.get(pc));
             return netzCache(dir, c, Long.parseLong(batch.get(i)[1]), lern, ((Number) p.get("planerB")).doubleValue(), ((Number) p.get("warten")).doubleValue()); });
         System.out.printf("Haeppchen: %d Netze fertig, %d offen%n", batch.size(), pend.size() - batch.size());
         if (pend.size() > batch.size()) return 0;

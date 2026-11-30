@@ -26,7 +26,7 @@ public final class RV3 {
         double[][] r = new double[2][N_EVAL];
         if (Files.exists(f)) { List<Object> l = Json.liste(Json.lies(Files.readString(f))); for (int k = 0; k < 2; k++) { List<Object> row = Json.liste(l.get(k)); for (int i = 0; i < N_EVAL; i++) r[k][i] = ((Number) row.get(i)).doubleValue(); } return r; }
         for (int e = 0; e < N_EVAL; e++) { r[0][e] = RPlaner.episode(EVAL3 + e, Bed.R, false, RK.BONUS); r[1][e] = RPlaner.wartend(EVAL3 + e, Bed.R, false); }
-        Files.writeString(f, Json.schreibe(r)); return r;
+        Files.writeString(f, Json.schreibe(List.of(r[0], r[1]))); return r;
     }
 
     /** Gewinnanteil ueber die gewerteten Episoden (Summe Agent-Warten durch Summe Planer-Warten). */
@@ -64,7 +64,7 @@ public final class RV3 {
         double[][] pl = planer(dir);
         List<Long> pend = new ArrayList<>(); for (long s = 4020; s <= 4023; s++) if (!Files.exists(cd.resolve("R-" + s + ".json"))) pend.add(s);
         int max = Integer.parseInt(arg(a, "--max", "2")); List<Long> batch = pend.subList(0, Math.min(max, pend.size()));
-        RPilot.parallel(batch.size(), 2, i -> { try { long s = batch.get(i); Map<String, Object> m = netz(s, l, pl); Path tmp = cd.resolve("R-" + s + ".tmp"); Files.writeString(tmp, Json.schreibe(m)); Files.move(tmp, cd.resolve("R-" + s + ".json"), StandardCopyOption.ATOMIC_MOVE); return 0; } catch (java.io.IOException e) { throw new RuntimeException(e); } });
+        RPilot.parallel(batch.size(), util.Kerne.n(), i -> { try { long s = batch.get(i); Map<String, Object> m = netz(s, l, pl); Path tmp = cd.resolve("R-" + s + ".tmp"); Files.writeString(tmp, Json.schreibe(m)); Files.move(tmp, cd.resolve("R-" + s + ".json"), StandardCopyOption.ATOMIC_MOVE); return 0; } catch (java.io.IOException e) { throw new RuntimeException(e); } });
         System.out.printf("Haeppchen: %d Netze fertig, %d offen%n", batch.size(), pend.size() - batch.size());
         if (pend.size() > batch.size()) return 0;
         double[] g = new double[4]; double cpu = 0; int k = 0;

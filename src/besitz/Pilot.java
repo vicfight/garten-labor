@@ -120,13 +120,13 @@ public final class Pilot {
             List<String[]> pend = new ArrayList<>();
             for (String c : conds) for (int i = 0; i < nNetze; i++) if (!Files.exists(cdf.resolve(c + "-" + (SEED0 + i) + ".json"))) pend.add(new String[]{c, "" + (SEED0 + i)});
             List<String[]> batch = new ArrayList<>(pend.subList(0, Math.min(Integer.parseInt(BesitzMain.arg(a, "--max", "100000")), pend.size())));
-            BesitzMain.parallel(batch.size(), 2, i -> netzCache(cdf, batch.get(i)[0], Long.parseLong(batch.get(i)[1]), lern, fb, fa, fw));
+            BesitzMain.parallel(batch.size(), util.Kerne.n(), i -> netzCache(cdf, batch.get(i)[0], Long.parseLong(batch.get(i)[1]), lern, fb, fa, fw));
             System.out.printf("Haeppchen: %d Netze fertig, %d offen%n", batch.size(), pend.size() - batch.size());
             if (pend.size() > batch.size()) return 0;
         }
         for (String c : conds) {
             final String cc = c;
-            res.put(c, BesitzMain.parallel(nNetze, 2, i -> MESSUNG ? netzCache(cdf, cc, SEED0 + i, lern, fb, fa, fw) : netz(cc, SEED0 + i, lern, fb, fa, fw)));
+            res.put(c, BesitzMain.parallel(nNetze, util.Kerne.n(), i -> MESSUNG ? netzCache(cdf, cc, SEED0 + i, lern, fb, fa, fw) : netz(cc, SEED0 + i, lern, fb, fa, fw)));
             System.out.printf("%s fertig (%.0f s)%n", c, (System.nanoTime() - t0) / 1e9);
         }
         double sek = (System.nanoTime() - t0) / 1e9;

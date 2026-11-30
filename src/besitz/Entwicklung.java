@@ -44,7 +44,7 @@ public final class Entwicklung {
         System.out.printf("Bedingung %s: Planer(a) %.2f, Planer(b) %.2f, Warten %.2f (%d Bewertungsepisoden)%n", bed, planer, planB, warten, nEval);
         final double pb = planB;
         final double pl = planer, wa = warten;
-        List<double[]> res = BesitzMain.parallel(nSeeds, 2, i -> {
+        List<double[]> res = BesitzMain.parallel(nSeeds, util.Kerne.n(), i -> {
             long seed = seed0 + i;
             Agent ag = new Agent(seed, lern);
             double[] kurve = new double[lern.episoden / Lauf.BLOCK];

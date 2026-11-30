@@ -39,6 +39,7 @@ public final class Tests {
         besitz.BesitzTests.agent(Tests::check);
         besitz.BesitzTests.cache(Tests::check);
         regulation.RTests.welt(Tests::check);
+        regulation.RTests.kerne(Tests::check);
         System.out.println(fehler == 0 ? "TESTS OK: " + ok + " Pruefungen bestanden, 0 Fehler" : "TESTS FEHLGESCHLAGEN: " + fehler + " Fehler, " + ok + " bestanden");
         System.exit(fehler == 0 ? 0 : 1);
     }
