@@ -1,0 +1,5 @@
+MLX 0.32.5 | Geraet: Device(gpu, 0) | Mac mini M4 Pro, 24 GB, 30.11.2026 19:49 (waehrend Pilot G auf 11 CPU-Kernen lief)
+Gaertner         0.08 Mio. Gewichte |      2.0 ms je Lernschritt (Batch 256) |     130165 Erfahrungen/s | Spitzenspeicher 0.01 GB
+Mittel           3.69 Mio. Gewichte |      5.5 ms je Lernschritt (Batch 256) |      46953 Erfahrungen/s | Spitzenspeicher 0.21 GB
+Fliege          22.07 Mio. Gewichte |     22.3 ms je Lernschritt (Batch 256) |      11486 Erfahrungen/s | Spitzenspeicher 0.85 GB
+Gross           86.07 Mio. Gewichte |     72.8 ms je Lernschritt (Batch 256) |       3515 Erfahrungen/s | Spitzenspeicher 2.48 GB
