@@ -50,6 +50,7 @@ public final class Pilot {
     }
 
     // ---- Statistik ----
+    static double dbl(Map<String, Object> m, String k) { Object o = m.get(k); return o == null ? Double.NaN : ((Number) o).doubleValue(); }
     static double[] sauber(double[] x) { return Arrays.stream(x).filter(v -> !Double.isNaN(v)).sorted().toArray(); }
     static double quantil(double[] x, double q) {
         double[] s = sauber(x); if (s.length == 0) return Double.NaN;
@@ -152,10 +153,10 @@ public final class Pilot {
             b.put("m3S2ProNetz", col(ns, n -> arr(n, "m3s2")[0]));
             b.put("m3KeinZielAnteilS2", Arrays.stream(col(ns, n -> arr(n, "m3s2")[3] / N_M3)).average().orElse(Double.NaN)); }
             if (!c.equals("K4")) {
-                b.put("verhaeltnisPlanerB", bootMittel(col(ns, n -> (Double) n.get("verhaeltnisPlanerB"))));
-                b.put("gewinnanteilB", bootMittel(col(ns, n -> (Double) n.get("gewinnanteilB"))));
-                b.put("vwFehlerRel", bootMittel(col(ns, n -> (Double) n.get("vwFehlerRel"))));
-                b.put("scheuchAnteil", bootMittel(col(ns, n -> (Double) n.get("scheuchAnteil"))));
+                b.put("verhaeltnisPlanerB", bootMittel(col(ns, n -> dbl(n, "verhaeltnisPlanerB"))));
+                b.put("gewinnanteilB", bootMittel(col(ns, n -> dbl(n, "gewinnanteilB"))));
+                b.put("vwFehlerRel", bootMittel(col(ns, n -> dbl(n, "vwFehlerRel"))));
+                b.put("scheuchAnteil", bootMittel(col(ns, n -> dbl(n, "scheuchAnteil"))));
                 int nb = lern.episoden / Lauf.BLOCK; double[] kv = new double[nb];
                 for (int k = 0; k < nb; k++) { final int kk = k; kv[k] = Arrays.stream(col(ns, n -> arr(n, "kurve")[kk])).average().orElse(0); }
                 b.put("lernkurve", kv);
@@ -167,10 +168,10 @@ public final class Pilot {
         Map<String, Object> bb = Json.obj(bed.get("B"));
         List<Map<String, Object>> m2 = new ArrayList<>(); for (Map<String, Object> n : B) m2.add(Json.obj(n.get("m2")));
         double[] ums = m2.stream().filter(m -> (Boolean) m.get("erfolg")).mapToDouble(m -> ((Number) m.get("umlern")).doubleValue()).toArray();
-        double[] nach = m2.stream().mapToDouble(m -> (Double) m.get("nachhall")).toArray();
+        double[] nach = m2.stream().mapToDouble(m -> dbl(m, "nachhall")).toArray();
         long erf = m2.stream().filter(m -> (Boolean) m.get("erfolg")).count();
         @SuppressWarnings("unchecked") long fa2 = B.stream().filter(n -> (Boolean) ((Map<String, Object>) n.get("m2Kontrolle")).get("erfolg")).count();
-        double[] abd = m2.stream().mapToDouble(m -> (Double) m.get("abdeckung")).toArray();
+        double[] abd = m2.stream().mapToDouble(m -> dbl(m, "abdeckung")).toArray();
         Map<String, Object> m2o = new LinkedHashMap<>();
         m2o.put("erfolgAnteil", erf / (double) nNetze); m2o.put("umlernzeitMedianDerErfolgreichen", median(ums)); m2o.put("nachhallMedian", bootMedian(nach));
         m2o.put("fehlalarmScheintauschAnteil", fa2 / (double) nNetze); m2o.put("abdeckungMittel", Arrays.stream(abd).average().orElse(Double.NaN));
@@ -211,7 +212,7 @@ public final class Pilot {
         out.put("vergleiche", vgl);
         // Vorschlaege
         double[] nullZ = concat(zs.get("K1"), zs.get("K4")), nullS = concat(sgs.get("K1"), sgs.get("K4"));
-        double[] lr = col(B, n -> (Double) n.get("verhaeltnisPlanerB")), lrb = bootMittel(lr);
+        double[] lr = col(B, n -> dbl(n, "verhaeltnisPlanerB")), lrb = bootMittel(lr);
         double[] lb = Arrays.stream(zs.get("B")).map(Math::log).toArray(), lk = Arrays.stream(zs.get("K1")).map(Math::log).toArray();
         double[] diff = bootDiff(lb, lk); double sp = Math.sqrt((Math.pow(Stats.sd(lb), 2) + Math.pow(Stats.sd(lk), 2)) / 2);
         double dLow = diff[1] / sp;
@@ -270,7 +271,7 @@ public final class Pilot {
     static Map<String, Object> urteile(Map<String, List<Map<String, Object>>> res, Map<String, double[]> zs, Map<String, double[]> sgs, int n) {
         Map<String, Object> u = new LinkedHashMap<>();
         List<Map<String, Object>> B = res.get("B");
-        double med = median(col(B, x -> (Double) x.get("verhaeltnisPlanerB")));
+        double med = median(col(B, x -> dbl(x, "verhaeltnisPlanerB")));
         boolean lern = med >= Krit.LERN;
         u.put("lernkriterium", Map.of("medianLeistungDurchPlanerB", med, "schwelle", Krit.LERN, "erfuellt", lern, "hinweis", "vorlaeufige technische Mindestanforderung, kein wissenschaftlich begruendeter Grenzwert"));
         double[] m = Krit.m1(zs.get("B"), sgs.get("B"), zs.get("K1"), zs.get("K2"), zs.get("K4"), 10000, new Rng(88));
