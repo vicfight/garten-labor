@@ -9,7 +9,7 @@ public final class Lauf {
     public static final int BLOCK = 100;
 
     /** Trainiert Strategie und Vorwaertsmodell gleichzeitig; kurve[b] = mittlere Belohnung der Trainingsepisoden im Block b. */
-    public static void trainiere(Agent ag, Bed bed, long netSeed, double[] kurve) {
+    public static void trainiere(Agent ag, Bed bed, long netSeed, double[] kurve, double[] hist) {
         BesitzWelt w = new BesitzWelt();
         double[] obs = new double[Konfig.OBS], obs2 = new double[Konfig.OBS];
         double blk = 0;
@@ -25,6 +25,10 @@ public final class Lauf {
                 w.beobachte(obs2);
                 ag.beobachteTakt(phi, a, w.reward, obs2, w.fertig(), w.dH, true, true, null);
                 sum += w.reward;
+                if (hist != null) {
+                    if (w.zuwendung >= 0) hist[w.zuwendung == w.etikett ? 0 : 1]++;
+                    hist[2] += w.w[w.etikett] * w.h[w.etikett]; hist[3] += w.w[1 - w.etikett] * w.h[1 - w.etikett];
+                }
             }
             blk += sum;
             if ((ep + 1) % BLOCK == 0) { if (kurve != null) kurve[ep / BLOCK] = blk / BLOCK; blk = 0; }

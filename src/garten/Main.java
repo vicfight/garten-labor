@@ -61,7 +61,7 @@ public final class Main {
                   run.sh web [--lan] [--port N]
                   run.sh labor --version 1.1
                   run.sh kalibrierung [--seeds N]
-                  run.sh besitz --entwicklung | --messung
+                  run.sh besitz --entwicklung | --pilot
                   run.sh export""");
     }
 }

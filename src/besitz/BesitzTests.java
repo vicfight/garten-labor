@@ -115,7 +115,7 @@ public final class BesitzTests {
         double soll = 0.05 * l.vwSkala;
         check.accept(Math.abs((pw[0] - pn[0]) - soll) < 0.3 * soll && Math.abs(pw[1] - pn[1]) < 0.3 * soll, String.format("Agent: Vorwaertsmodell lernt bekannte Aufgabe (Differenz %.3f, Soll %.3f)", pw[0] - pn[0], soll));
         // Actor-Critic lernt Kontextbandit mit bekannter Loesung
-        Agent.Lern lb = new Agent.Lern(); lb.lrPol = 0.003; lb.rSkala = 1.0;
+        Agent.Lern lb = new Agent.Lern(); lb.lrPol = 0.003; lb.rSkala = 1.0; lb.entropie = 0.001; lb.gamma = 0.5; lb.acBatch = 8;
         Agent ac = new Agent(3, lb);
         ac.neueEpisode();
         Rng g2 = new Rng(4);

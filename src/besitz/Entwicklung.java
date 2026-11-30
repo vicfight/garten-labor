@@ -48,7 +48,7 @@ public final class Entwicklung {
             Agent ag = new Agent(seed, lern);
             double[] kurve = new double[lern.episoden / Lauf.BLOCK];
             long s0 = System.nanoTime();
-            Lauf.trainiere(ag, bed, seed, kurve);
+            Lauf.trainiere(ag, bed, seed, kurve, null);
             Lauf.Bewertung b = Lauf.bewerte(ag, bed, EVAL_SEED, nEval);
             return new double[]{seed, b.belohnung, b.belohnung / pb, (b.belohnung - wa) / (pb - wa), b.scheuchAnteil, b.vwFehler / b.vwVarianz, (System.nanoTime() - s0) / 1e9,
                     b.mittelFeuchteGekoppelt, b.sdFeuchteGekoppelt, kurve[0], kurve[kurve.length / 2], kurve[kurve.length - 1]};

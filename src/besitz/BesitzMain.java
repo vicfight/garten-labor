@@ -19,8 +19,9 @@ public final class BesitzMain {
     public static int main(Path basis, String[] a) throws Exception {
         for (String s : a) {
             if (s.equals("--entwicklung")) return Entwicklung.main(basis, a);
+            if (s.equals("--pilot")) return Pilot.main(basis, a);
         }
-        System.out.println("Benutzung: run.sh besitz --entwicklung [--bedingung B] [--episoden N] | --messung");
+        System.out.println("Benutzung: run.sh besitz --entwicklung [--bedingung B] [--episoden N] | --pilot [--netze N] [--episoden N]");
         return 1;
     }
 
