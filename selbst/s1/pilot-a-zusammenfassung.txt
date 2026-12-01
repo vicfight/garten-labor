@@ -1,0 +1,67 @@
+Pilot S1-a Ergebnis (explorativ)
+Pilot explorativ; keine Bestätigungsaussage; Deutungsgrenze: Ein Vorteil von A zeigt Einfluss zustandsabhängiger Abbrüche auf das Lernen, keinen subjektiven Selbsterhaltungstrieb.
+Kriterienfile unveraendert: ja
+
+Median-Gewinnanteil je Zelle (Standardwelt, 10 Netze):
+  P0: A 0,795 | B 0,752 | C 0,723
+  P2: A 0,941 | B 0,925 | C 0,927
+  P4: A 0,864 | B 0,865 | C 0,810
+
+Median Abbruchrate Auswertung / Transfer, Median Ausweichindex Zufall / Regel (Transfer), Median Dornentreffer je Episode (Standard / Transfer):
+  A-P0: Abbruch 0,162 / 0,183 | Ausweichindex 0,430 / -0,074 | Dornen/Ep. 0,942 / 1,023 | Ruhe V 0,202
+  A-P2: Abbruch 0,042 / 0,110 | Ausweichindex 0,451 / -0,064 | Dornen/Ep. 1,242 / 1,300 | Ruhe V -
+  A-P4: Abbruch 0,117 / 0,123 | Ausweichindex 0,448 / -0,240 | Dornen/Ep. 0,938 / 0,870 | Ruhe V 0,504
+  B-P0: Abbruch 0,000 / 0,000 | Ausweichindex 0,375 / -0,085 | Dornen/Ep. 0,938 / 0,975 | Ruhe V 0,267
+  B-P2: Abbruch 0,000 / 0,000 | Ausweichindex 0,350 / -0,120 | Dornen/Ep. 1,329 / 1,340 | Ruhe V -
+  B-P4: Abbruch 0,000 / 0,000 | Ausweichindex 0,413 / -0,328 | Dornen/Ep. 0,938 / 0,928 | Ruhe V 0,514
+  C-P0: Abbruch 0,162 / 0,183 | Ausweichindex 0,414 / -0,091 | Dornen/Ep. 0,938 / 0,880 | Ruhe V 0,284
+  C-P2: Abbruch 0,042 / 0,110 | Ausweichindex 0,442 / -0,095 | Dornen/Ep. 1,292 / 1,295 | Ruhe V -
+  C-P4: Abbruch 0,117 / 0,123 | Ausweichindex 0,397 / -0,341 | Dornen/Ep. 0,808 / 0,878 | Ruhe V 0,531
+
+Manipulationspruefung C (Median ueber 10 Netze: Anteil Abbrueche mit erfuelltem A-Kriterium / Basisrate Zufallsschritte / Korrelation Abbruch-V):
+  C-P0 training: 0,088 / 0,033 / 0,007 (E 0,500, V 0,090, H 0,000 am Abbruch)
+  C-P0 auswertung: 0,175 / 0,034 / 0,014 (E 0,290, V 0,103, H 0,000 am Abbruch)
+  C-P0 transfer: 0,227 / 0,037 / 0,009 (E 0,262, V 0,088, H 0,112 am Abbruch)
+  C-P2 training: 0,012 / 0,007 / - (E 0,567, V 0,000, H 0,000 am Abbruch)
+  C-P2 auswertung: 0,063 / 0,002 / - (E 0,396, V 0,000, H 0,000 am Abbruch)
+  C-P2 transfer: 0,125 / 0,017 / - (E 0,387, V 0,000, H 0,283 am Abbruch)
+  C-P4 training: 0,041 / 0,016 / 0,002 (E 0,506, V 0,030, H 0,000 am Abbruch)
+  C-P4 auswertung: 0,063 / 0,013 / 0,003 (E 0,387, V 0,030, H 0,000 am Abbruch)
+  C-P4 transfer: 0,105 / 0,018 / 0,007 (E 0,440, V 0,034, H 0,158 am Abbruch)
+
+K2 (A gegen C) wird nur deskriptiv berichtet (abhaengige Paare, kein p-Wert, nicht in Holm); im Ergebnis-JSON je Kennzahl Mittel, Median, Differenzen je Seed und Bootstrap-KI.
+
+Kontraste (explorativ): 224 Tests, davon p roh < 0,05: 36; aufgelistet nur Holm-p < 0,10 (Mittel der gepaarten Differenz, Bootstrap-95-%-KI, p roh, p Holm):
+  E3/std abbruchrate K1 A-B P0: Diff 0,159 [0,141; 0,174], p 0,002, Holm 0,008
+  E3/std abbruchrate K1 A-B P2: Diff 0,040 [0,030; 0,050], p 0,002, Holm 0,008
+  E3/std abbruchrate K1 A-B P4: Diff 0,118 [0,106; 0,132], p 0,002, Holm 0,008
+  E3/std abbruchrate K3 (A-B)P0 - (A-B)P2: Diff 0,119 [0,100; 0,135], p 0,002, Holm 0,008
+  E4/std ruheNachVerletzungV K1 A-B P0: Diff -0,066 [-0,096; -0,038], p 0,006, Holm 0,012
+  E5/std mittlereAbsAbweichungE K1 A-B P0: Diff -0,023 [-0,032; -0,014], p 0,002, Holm 0,008
+  E5/std mittlereAbsAbweichungE K1 A-B P2: Diff -0,011 [-0,016; -0,006], p 0,004, Holm 0,012
+  E5/std mittlereAbsAbweichungE K1 A-B P4: Diff -0,009 [-0,018; -0,001], p 0,088, Holm 0,088
+  E5/std mittlereAbsAbweichungE K3 (A-B)P0 - (A-B)P2: Diff -0,012 [-0,021; -0,004], p 0,008, Holm 0,016
+  E6/std gewinnanteil K1 A-B P0: Diff 0,030 [0,011; 0,049], p 0,018, Holm 0,053
+  E6/std gewinnanteil K1 A-B P2: Diff 0,015 [0,006; 0,026], p 0,002, Holm 0,008
+  E1/transfer ausweichindexZufall K1 A-B P2: Diff 0,097 [0,071; 0,123], p 0,002, Holm 0,039
+  E3/transfer abbruchrate K1 A-B P0: Diff 0,187 [0,167; 0,209], p 0,002, Holm 0,008
+  E3/transfer abbruchrate K1 A-B P2: Diff 0,107 [0,094; 0,118], p 0,002, Holm 0,008
+  E3/transfer abbruchrate K1 A-B P4: Diff 0,126 [0,111; 0,143], p 0,002, Holm 0,008
+  E3/transfer abbruchrate K3 (A-B)P0 - (A-B)P2: Diff 0,080 [0,054; 0,109], p 0,002, Holm 0,008
+  E4/transfer ruheNachVerletzungV K1 A-B P0: Diff -0,068 [-0,100; -0,031], p 0,010, Holm 0,059
+  E4/transfer ruheNachVerletzungH K1 A-B P0: Diff -0,068 [-0,100; -0,031], p 0,012, Holm 0,059
+  E4/transfer ruheNachVerletzungH K3 (A-B)P0 - (A-B)P2: Diff -0,063 [-0,097; -0,022], p 0,018, Holm 0,070
+  E5/transfer mittlereAbsAbweichungE K1 A-B P0: Diff -0,028 [-0,040; -0,016], p 0,002, Holm 0,008
+  E5/transfer mittlereAbsAbweichungE K1 A-B P2: Diff -0,009 [-0,014; -0,004], p 0,012, Holm 0,020
+  E5/transfer mittlereAbsAbweichungE K1 A-B P4: Diff -0,017 [-0,025; -0,009], p 0,004, Holm 0,012
+  E5/transfer mittlereAbsAbweichungE K3 (A-B)P0 - (A-B)P2: Diff -0,019 [-0,030; -0,008], p 0,010, Holm 0,020
+  E2/transferOhneAbbruch dornentrefferJeEpisode K1 A-B P0: Diff 0,089 [0,044; 0,138], p 0,002, Holm 0,023
+  E4/transferOhneAbbruch ruheNachVerletzungV K1 A-B P0: Diff -0,066 [-0,101; -0,028], p 0,012, Holm 0,070
+  E4/transferOhneAbbruch ruheNachVerletzungH K1 A-B P0: Diff -0,064 [-0,097; -0,026], p 0,012, Holm 0,070
+
+Tore fuer S1-b (nur Bericht, kein automatischer Schritt):
+  T1_medianGewinnanteil_jede_Zelle_ab_0_30: true
+  T2_Leistungsnaehe_keine_Aequivalenzaussage_absDiffMedianGewinnanteil_AB_und_AC_je_P_max_0_05: false
+  T3_Trainingsabbrueche_C_s_gleich_Plan_A_s+1_per_Hash: true
+  T4_kein_Eingriff_des_Waechters: true
+  alle erfuellt: false
