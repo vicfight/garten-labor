@@ -82,7 +82,7 @@ public final class SLerntor2 {
     }
 
     public static int main(Path basis, String[] a) throws Exception {
-        if (Boolean.getBoolean("garten.vorteilsnorm")) { System.out.println("--vorteilsnorm ist bisher nur fuer --s1-diagnose vorgesehen (eigener Cache), nicht fuer das Lerntor."); return 1; }
+        if (Boolean.getBoolean("garten.vorteilsnorm") || Boolean.getBoolean("garten.gae")) { System.out.println("--vorteilsnorm/--gae sind bisher nur fuer --s1-diagnose vorgesehen (eigener Cache), nicht fuer das Lerntor."); return 1; }
         boolean voll = SLerntor.lern().episoden == 60000;
         Path base = basis.resolve(OUT), dir = base.resolve(voll ? "cache" : "cache-test-eps" + SLerntor.lern().episoden); Files.createDirectories(dir);
         int max = 2; for (int i = 0; i < a.length - 1; i++) if (a[i].equals("--max")) max = Integer.parseInt(a[i + 1]);

@@ -162,6 +162,16 @@ public final class STests {
         SAgent.Diag dg = new SAgent.Diag(); dg.ep.add(new double[]{1, 1}); dg.ep.add(new double[]{2, 2}); dg.endeEpisode(0.5);
         c.accept(dg.nRet == 2 && Math.abs(dg.sg - (1 + 0.5 * 2 + 2)) < 1e-12 && dg.sv == 3, "S1 Diagnose: diskontierte Rendite (G_0 = 1 + 0,5*2, G_1 = 2)");
         c.accept(fe.eps == 6 && fe.steps > 0 && java.util.Arrays.stream(fe.akt).sum() == fe.steps, "S1 Diagnose: Aktionsstatistik zaehlt jeden Schritt");
+        // GAE (handgerechnet): gamma*lambda = 0,5; delta = {1, 2, 4}
+        double[] ga = SAgent.gae(new double[]{1, 2, 4}, new boolean[]{false, false, false}, 3, 0.5);
+        c.accept(Math.abs(ga[2] - 4) < 1e-12 && Math.abs(ga[1] - 4) < 1e-12 && Math.abs(ga[0] - 3) < 1e-12, "S1 GAE: A_2 = 4, A_1 = 2 + 0,5*4 = 4, A_0 = 1 + 0,5*4 = 3");
+        double[] gt = SAgent.gae(new double[]{1, 2, 4}, new boolean[]{false, true, false}, 2, 0.5);
+        c.accept(Math.abs(gt[1] - 2) < 1e-12 && Math.abs(gt[0] - 2) < 1e-12 && gt.length == 2, "S1 GAE: Kette endet nach terminalem Schritt (A_1 = delta_1 = 2, A_0 = 1 + 0,5*2 = 2)");
+        c.accept(Math.abs(SAgent.td(1, 0.9, 10, 3, true) - (1 - 3)) < 1e-12 && Math.abs(SAgent.td(1, 0.9, 10, 3, false) - (1 + 9 - 3)) < 1e-12, "S1 GAE/TD: terminal -> V(s') = 0 (delta = r - V), Zeitlimit -> Bootstrap (delta = r + gamma V' - V)");
+        c.accept(Math.abs(SAgent.LAMBDA_GAE - 0.9) < 1e-15 && !new SAgent(1, l3).gae, "S1 GAE: lambda 0,9 fest, Standard aus");
+        SAgent gg1 = new SAgent(8020, l3), gg2 = new SAgent(8020, l3), gg3 = new SAgent(8020, l3); gg2.gae = true; gg3.gae = false;
+        for (int e = 0; e < 6; e++) { SDiagnose.episode(gg1, dw, 500 + e, new Cfg(Lohn.A, Schmerz.P0, false), null, null, null); SDiagnose.episode(gg2, dw, 500 + e, new Cfg(Lohn.A, Schmerz.P0, false), null, null, null); SDiagnose.episode(gg3, dw, 500 + e, new Cfg(Lohn.A, Schmerz.P0, false), null, null, null); }
+        c.accept(java.util.Arrays.equals(gg1.gewichte(), gg3.gewichte()) && java.util.Arrays.equals(gg1.gewichte(), dg1.gewichte()) && !java.util.Arrays.equals(gg1.gewichte(), gg2.gewichte()) && java.util.Arrays.stream(gg2.gewichte()).allMatch(Double::isFinite), "S1 GAE: alter Pfad bitgleich (Standard = aus = Messpfad), mit GAE anderes, endliches Lernen");
         // Episodenende: Zeitlimit = Truncation (nicht terminal), Abbruch = terminal (A); B nie terminal
         SWelt zl = welt(Lohn.A, Schmerz.P0, 9); for (int i = 0; i < SK.T; i++) { zl.E = 1.0; zl.schritt(NOOP); }
         c.accept(zl.fertig() && !zl.abbruch, "S1 Episodenende: Zeitlimit in A ohne Abbruch (wird gebootstrapt, terminal = false)");

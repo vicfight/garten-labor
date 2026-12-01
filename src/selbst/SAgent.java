@@ -24,6 +24,19 @@ public final class SAgent {
     public boolean vorteilsnorm = Boolean.getBoolean("garten.vorteilsnorm");
     /** Messung (Versuch 3 Diagnose); null im normalen Training, aendert das Training nie. */
     public Diag diag;
+    /** Option (Versuch 3b): Akteur-Vorteile als GAE(gamma, LAMBDA_GAE) innerhalb des Batches (Abbruch: V(s') = 0 und Kette endet; Zeitlimit/Batchende: Bootstrap). Kritiker-Ziel unveraendert (TD(0)). Standard aus = alter Pfad bitgleich. */
+    public boolean gae = Boolean.getBoolean("garten.gae");
+    public static final double LAMBDA_GAE = 0.9;
+
+    /** TD-Fehler: terminal -> V(s') zaehlt 0, sonst Bootstrap (auch bei Zeitlimit). */
+    static double td(double r, double gamma, double vNeu, double v, boolean terminal) { return r + gamma * (terminal ? 0 : vNeu) - v; }
+
+    /** GAE ueber die ersten n Schritte: A_t = delta_t + gamma*lambda*A_{t+1} (Kette endet nach terminalem Schritt und am Batchende). */
+    static double[] gae(double[] delta, boolean[] terminal, int n, double gammaLambda) {
+        double[] a = new double[n]; double run = 0;
+        for (int i = n - 1; i >= 0; i--) { run = delta[i] + (terminal[i] ? 0 : gammaLambda) * run; a[i] = run; }
+        return a;
+    }
     private final double[] sd = new double[64], sv = new double[64], sraw = new double[64];
 
     /** Messgroessen des Lernverfahrens (Lohn je Schritt, TD-Fehler, Wertvorhersage gegen diskontierte Rendite, Gradientennormen). */
@@ -100,17 +113,18 @@ public final class SAgent {
         if (sd.length < sn) throw new IllegalStateException("Batch zu gross");
         for (int i = 0; i < sn; i++) {
             pol.vor(sp2[i], oPol);
-            double v2 = st[i] ? 0 : oPol[AKT];
+            double vNeu = oPol[AKT];
             pol.vor(sp[i], oPol);
             double v = oPol[AKT];
-            double raw = sr[i] + p.gamma * v2 - v;
+            double raw = td(sr[i], p.gamma, vNeu, v, st[i]);
             sraw[i] = raw; sd[i] = Math.max(-5, Math.min(5, raw)); sv[i] = v;
         }
         double[] adv = sd;
+        if (gae) adv = gae(sd, st, sn, p.gamma * LAMBDA_GAE);
         if (vorteilsnorm && sn >= 4) {
-            double mu = 0, va = 0; for (int i = 0; i < sn; i++) mu += sd[i]; mu /= sn;
-            for (int i = 0; i < sn; i++) va += (sd[i] - mu) * (sd[i] - mu); double sdv = Math.sqrt(va / sn);
-            adv = new double[sn]; for (int i = 0; i < sn; i++) adv[i] = (sd[i] - mu) / (sdv + 1e-8);
+            double mu = 0, va = 0; double[] q = adv; for (int i = 0; i < sn; i++) mu += q[i]; mu /= sn;
+            for (int i = 0; i < sn; i++) va += (q[i] - mu) * (q[i] - mu); double sdv = Math.sqrt(va / sn);
+            adv = new double[sn]; for (int i = 0; i < sn; i++) adv[i] = (q[i] - mu) / (sdv + 1e-8);
         }
         if (diag != null) {
             for (int i = 0; i < sn; i++) {

@@ -20,7 +20,10 @@ import java.util.concurrent.*;
 public final class SDiagnose {
     private SDiagnose() {}
 
-    static final long SEED0 = 8020; static final int NETZE = 2, BLK = 2000, EVAL_N = 60;
+    static long seed0() { return Long.getLong("garten.diag.seed0", 8020L); }
+    static boolean gae() { return Boolean.getBoolean("garten.gae"); }
+    static boolean nurP1() { return Boolean.getBoolean("garten.diag.nurP1"); }
+    static final int NETZE = 2, BLK = 2000, EVAL_N = 60;
     static final String[] BEDS = {"A-P0", "B-P0"};
     static final String OUT = "selbst/s1/diagnose";
     static int eps1() { return Integer.getInteger("garten.diag.eps", 20000); }
@@ -107,7 +110,7 @@ public final class SDiagnose {
 
     static Map<String, Object> netz(String bed, long seed) {
         long t0 = System.nanoTime(); Cfg cfg = SLerntor.cfg(bed);
-        RAgent.Lern l = SLerntor.lern(); SAgent ag = new SAgent(seed, l); ag.vorteilsnorm = norm();
+        RAgent.Lern l = SLerntor.lern(); SAgent ag = new SAgent(seed, l); ag.vorteilsnorm = norm(); ag.gae = gae();
         int e1 = eps1(), e2 = eps2(), nFest = (int) (l.festAnteil * e1), fc = (int) (seed % 4) / 2, fr = (int) (seed % 4) % 2;
         SWelt w = new SWelt(); w.ohneDornen = true;
         List<Object> kurve = new ArrayList<>(); Fenster anfang = null, ende = null; SAgent.Diag dA = null, dE = null; Fenster blk = new Fenster();
@@ -121,11 +124,12 @@ public final class SDiagnose {
                 if (erst) { anfang = blk; dA = ag.diag; } if (letzt) { ende = blk; dE = ag.diag; } ag.diag = null;
             }
         }
-        Map<String, Object> r = new LinkedHashMap<>(); r.put("bedingung", bed); r.put("seed", seed); r.put("vorteilsnorm", norm()); r.put("episodenStufe1", e1);
+        Map<String, Object> r = new LinkedHashMap<>(); r.put("bedingung", bed); r.put("seed", seed); r.put("vorteilsnorm", norm()); r.put("gae", gae()); r.put("episodenStufe1", e1);
         r.put("stufe1_kurveJeBlock", kurve);
         r.put("stufe1_fensterAnfang", anfang.json(dA, l.gamma)); r.put("stufe1_fensterEnde", ende.json(dE, l.gamma));
         Cfg teil = new Cfg(cfg.lohn, Schmerz.P2, false);
         r.put("stufe1_auswertung", om("lohnAgent", bewerte(ag, cfg, true), "lohnWarten", referenz(cfg, false), "lohnZufall", referenz(cfg, true), "n", EVAL_N));
+        if (nurP1()) { r.put("sek", (System.nanoTime() - t0) / 1e9); return r; }
         // Stufe 2: volle Welt direkt im Anschluss (Dornen, Bedingung des Netzes), Rollen gezogen
         w.ohneDornen = false; Fenster f2 = fensterAn(ag); List<Object> k2 = new ArrayList<>();
         for (int ep = 0; ep < e2; ep++) episode(ag, w, seed * 100000L + e1 + ep, cfg, null, null, f2);
@@ -149,11 +153,11 @@ public final class SDiagnose {
 
     public static int main(Path basis, String[] a) throws Exception {
         boolean full = eps1() == 20000, nm = norm();
-        String tag = (nm ? "norm" : "std") + (full ? "" : "-test" + eps1());
+        String tag = (nm ? "norm" : gae() ? "gae" : "std") + (seed0() == 8020 ? "" : "-s" + seed0()) + (full ? "" : "-test" + eps1());
         Path base = basis.resolve(OUT), dir = base.resolve("cache-" + tag); Files.createDirectories(dir);
         int max = 2; for (int i = 0; i < a.length - 1; i++) if (a[i].equals("--max")) max = Integer.parseInt(a[i + 1]);
         List<Object[]> pend = new ArrayList<>();
-        for (String b : BEDS) for (long s = SEED0; s < SEED0 + NETZE; s++) if (!Files.exists(dir.resolve(b + "-" + s + ".json"))) pend.add(new Object[]{b, s});
+        for (String b : BEDS) for (long s = seed0(); s < seed0() + NETZE; s++) if (!Files.exists(dir.resolve(b + "-" + s + ".json"))) pend.add(new Object[]{b, s});
         List<Object[]> batch = new ArrayList<>(pend.subList(0, Math.min(max, pend.size())));
         ExecutorService ex = Executors.newFixedThreadPool(util.Kerne.n());
         try { List<Future<Map<String, Object>>> fs = new ArrayList<>(); for (Object[] p : batch) fs.add(ex.submit(() -> netzCache(dir, (String) p[0], (Long) p[1]))); for (Future<?> f : fs) f.get(); }
@@ -171,16 +175,38 @@ public final class SDiagnose {
         }
         List<Object> netze = new ArrayList<>(); double cpu = 0;
         for (String b : BEDS) for (int i = 0; i < NETZE; i++) {
-            Map<String, Object> m = Json.obj(Json.lies(Files.readString(dir.resolve(b + "-" + (SEED0 + i) + ".json"), StandardCharsets.UTF_8))), au = Json.obj(m.get("stufe1_auswertung"));
+            Map<String, Object> m = Json.obj(Json.lies(Files.readString(dir.resolve(b + "-" + (seed0() + i) + ".json"), StandardCharsets.UTF_8))), au = Json.obj(m.get("stufe1_auswertung"));
             double R = num(au.get("lohnAgent")), wa = num(au.get("lohnWarten")), pl = num(pj.get(b)); au.put("lohnPlaner", pl); au.put("gewinnanteilTeilwelt", (R - wa) / (pl - wa));
             cpu += num(m.get("sek")); netze.add(m);
-            System.out.printf("%s Seed %d (Teilwelt): Lohn %.2f | Warten %.2f | Zufall %.2f | Planer %.2f | Gewinnanteil %.3f | Vollwelt-Lohn %.2f | %.0f s%n", b, SEED0 + i, R, wa, num(au.get("lohnZufall")), pl, (R - wa) / (pl - wa), num(Json.obj(m.get("stufe2_auswertungVollwelt")).get("lohnAgent")), num(m.get("sek")));
+            System.out.printf("%s Seed %d (Teilwelt): Lohn %.2f | Warten %.2f | Zufall %.2f | Planer %.2f | Gewinnanteil %.3f | Vollwelt-Lohn %.2f | %.0f s%n", b, seed0() + i, R, wa, num(au.get("lohnZufall")), pl, (R - wa) / (pl - wa), m.get("stufe2_auswertungVollwelt") == null ? Double.NaN : num(Json.obj(m.get("stufe2_auswertungVollwelt")).get("lohnAgent")), num(m.get("sek")));
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("status", "S1 Versuch 3 Lernverfahrensdiagnose (nur Messung): A-P0/B-P0, Seeds 8020-8021, Stufe 1 = nur Phase 1 (" + eps1() + " Ep.), Stufe 2 = " + eps2() + " Ep. volle Welt; Vorteilsnormierung " + (nm ? "AN" : "aus"));
         out.put("vorteilsnorm", nm); out.put("planerTeilwelt", pj); out.put("netze", netze); out.put("episodenAbschluss", om("terminal", terminalBefund())); out.put("rechenzeitSekundenSummeNetze", cpu);
-        Files.writeString(base.resolve(full ? (nm ? "../diagnose-vorteilsnorm.json" : "../diagnose.json") : "test-" + tag + ".json").normalize(), Json.schreibe(out), StandardCharsets.UTF_8);
+        Files.writeString(base.resolve(full && seed0() == 8020 ? (nm ? "../diagnose-vorteilsnorm.json" : "../diagnose.json") : "ergebnis-" + tag + ".json").normalize(), Json.schreibe(out), StandardCharsets.UTF_8);
+        if (full && seed0() == 8030) gaeVergleich(base);
         return 0;
+    }
+
+    /** diagnose-gae.json: Vergleich ohne/mit GAE (Seeds 8030-8031, nur Phase 1), wenn beide Laeufe fertig sind. */
+    static void gaeVergleich(Path base) throws java.io.IOException {
+        Path fs = base.resolve("ergebnis-std-s8030.json"), fg = base.resolve("ergebnis-gae-s8030.json");
+        if (!Files.exists(fs) || !Files.exists(fg)) return;
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("status", "S1 Versuch 3b: GAE(lambda 0,9) im Akteur, nur Phase 1 (20000 Ep.), Seeds 8030-8031, A-P0/B-P0, mit und ohne --gae; Planer der Teilwelt wie diagnose.json");
+        List<Object> zeilen = new ArrayList<>();
+        for (String[] f : new String[][]{{"ohne", fs.toString()}, {"mit", fg.toString()}}) {
+            Map<String, Object> j = Json.obj(Json.lies(Files.readString(Path.of(f[1]), StandardCharsets.UTF_8)));
+            for (Object o : Json.liste(j.get("netze"))) {
+                Map<String, Object> n = Json.obj(o), au = Json.obj(n.get("stufe1_auswertung")), e = Json.obj(n.get("stufe1_fensterEnde")), an = Json.obj(n.get("stufe1_fensterAnfang"));
+                List<Object> ent = new ArrayList<>(), nah = new ArrayList<>(); for (Object b : Json.liste(n.get("stufe1_kurveJeBlock"))) { ent.add(Json.obj(b).get("aktionsentropieMittel_nat")); nah.add(Json.obj(b).get("nahrungsaufnahmenJeEpisode")); }
+                zeilen.add(om("gae", f[0], "bedingung", n.get("bedingung"), "seed", n.get("seed"), "gewinnanteilTeilwelt", au.get("gewinnanteilTeilwelt"), "lohnAgent", au.get("lohnAgent"), "lohnPlaner", au.get("lohnPlaner"),
+                    "nahrungsaufnahmenJeEpisode_Ende", e.get("nahrungsaufnahmenJeEpisode"), "anteilEpisodenOhneNahrung_Ende", e.get("anteilEpisodenOhneNahrung"), "anteilEpisodenOhneNahrung_Anfang", an.get("anteilEpisodenOhneNahrung"),
+                    "entropieJeBlock", ent, "nahrungJeBlock", nah));
+            }
+        }
+        out.put("zeilen", zeilen);
+        Files.writeString(base.resolve("../diagnose-gae.json").normalize(), Json.schreibe(out), StandardCharsets.UTF_8);
     }
 
     static Map<String, Object> terminalBefund() {

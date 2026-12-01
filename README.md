@@ -240,3 +240,18 @@ Frage: Lernen RAgent-artige Netze in `SWelt` unter A (Ueberlebender) und B (Punk
 **Die EINE Aenderung (kein Bug in 3): `--vorteilsnorm`** = TD-Fehler (Vorteil) im Akteur-Anteil je Batch (16 Schritte; Batches < 4 unnormiert) auf Mittel 0 / Std 1; Kritiker-Ziel und Entropieterm unveraendert; aufgabenneutral; Standard aus (Test), nicht fuer das Lerntor freigeschaltet. Kurztest Phase-1-Kurve, gleiche Seeds: **schlechter**. Gewinnanteil Teilwelt ohne -> mit: A 0,17 / 0,23 -> 0,02 / 0,01; B 0,24 / 0,29 -> 0,02 / 0,02. Aktionsentropie faellt auf 0,0-0,3 nat (Policy kollabiert auf eine Aktion, z. B. nur Giessen oder nur Warten), Nahrungsaufnahmen 0,2-0,8 je Episode. Mechanismus (plausibel, nicht getestet): die Normierung verstaerkt das (rauschdominierte) Vorzeichen kleiner TD-Fehler auf Einheitsgroesse, der Entropiebonus 0,01 haelt nicht dagegen. Die Aenderung wird nicht uebernommen.
 
 **Empfehlung:** nicht Lehrplan, nicht Vorteilsnormierung. Naechster Kandidat (nicht getestet): schwaches Akteur-Signal/Kreditzuweisung (einstufiges TD, gamma 0,97, geteiltes Netz fuer Akteur und Kritiker, lr 3e-4, kein Eligibility-Trace); getrennte Netze oder n-Schritt-Rendite und deutlich laengeres Training der Teilaufgabe. Vorher klaeren, ob die Teilaufgabe fuer diese Architektur ueberhaupt in 20000 Episoden lernbar ist (Referenz: A-Netz erreicht 0,23 des Planers, B 0,29).
+
+### S1 Versuch 3b: GAE (`--gae`, ChatGPT-Freigabe: GENAU EINE Aenderung, lambda = 0,9 vorab fest; Ergebnis `selbst/s1/diagnose-gae.json`)
+
+**Aenderung:** Akteur-Vorteile als GAE(gamma 0,97, lambda 0,9) statt einstufigem TD-Fehler: A_t = delta_t + gamma*lambda*A_{t+1} innerhalb des Lernbatches (16 Schritte, Batchende = Bootstrap ueber V). TD-Fehler wie vorher (A-Abbruch terminal: V(s') = 0 und die Kette endet; Zeitlimit T = 120: Bootstrap mit V(s'), `SAgent.td/gae`). Kritiker-Ziel (TD(0)), Diskont, Lernraten, Entropiebonus, Welt, Tor unveraendert. Option `--gae` bzw. `-Dgarten.gae=true`, Standard aus: alter Pfad bitgleich (gleiche Auswertung wie vor der Aenderung, Test und Gegenprobe), `./run.sh repro` unveraendert a5c09f74...fb40. Tests mit handgerechneten Beispielen (Kette, terminal, Truncation). Nicht fuer das Lerntor freigeschaltet.
+
+**Test** (Cloud, nur Phase 1 ohne Dornen, 20000 Episoden, NEUE Seeds 8030/8031, A-P0 und B-P0, ohne vs. mit GAE; `-Dgarten.diag.seed0=8030 -Dgarten.diag.nurP1=true`):
+
+| Netz | Gewinnanteil Teilwelt ohne -> mit | Nahrung/Ep. Ende | Episoden ohne Nahrung Ende (Anfang) | Entropie Ende (nat) |
+|---|---|---|---|---|
+| A 8030 | 0,27 -> 0,50 | 3,4 -> 6,6 | 0,46 -> 0,20 (0,77 / 0,69) | 1,46 -> 1,18 |
+| A 8031 | 0,26 -> 0,57 | 3,7 -> 8,0 | 0,41 -> 0,09 (0,79 / 0,75) | 1,42 -> 1,20 |
+| B 8030 | 0,10 -> 0,79 | 1,6 -> 12,6 | 0,61 -> 0,00 (0,73 / 0,45) | 1,61 -> 1,05 |
+| B 8031 | 0,04 -> 0,42 | 1,2 -> 5,9 | 0,66 -> 0,18 (0,73 / 0,68) | 1,67 -> 1,42 |
+
+Befund: GAE hilft in allen 4 Netzen deutlich (Entropie faellt stetig statt zu stagnieren), die Teilaufgabe wird aber noch nicht zuverlaessig geloest (Streuung zwischen Seeds, B 8031 nur 0,42). Gewinnanteile der Teilwelt, nicht des vollen Lerntors; kleine Stichprobe (2 Seeds je Bedingung). Naechster Schritt (nicht getan): Lerntor v2 mit --gae.
