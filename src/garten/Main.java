@@ -51,6 +51,7 @@ public final class Main {
             case "repro" -> System.exit(regulation.RRepro.main());
             case "regulation" -> System.exit(regulation.RMain.main(basis, a));
             case "selbst" -> System.exit(selbst.SMain.main(basis, a));
+            case "genesis" -> System.exit(genesis.GMain.main(basis, a));
             case "kalibrierung" -> System.exit(labor.Kalibrierung.main(basis, Integer.parseInt(arg(a, "--seeds", "100"))));
             case "annahme" -> System.exit(labor.Annahme.main(basis, Integer.parseInt(arg(a, "--seeds", "5"))));
             default -> { hilfe(); System.exit(1); }
@@ -65,6 +66,7 @@ public final class Main {
                   run.sh labor --version 1.1
                   run.sh kalibrierung [--seeds N]
                   run.sh besitz --entwicklung | --pilot
+                  run.sh genesis --g1-machbarkeit | --g1-lauf [--max N] | --g1-auswertung | --g1-definition
                   run.sh export""");
     }
 }

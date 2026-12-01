@@ -57,6 +57,7 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 .legende span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:var(--c)}
 .legende .l1::before{background:#5fbf7a}.legende .l2::before{background:#d9c14a}.legende .l3::before{background:#8a6a3b}
 .legende .l4::before{background:#e0584c;border-radius:2px;transform:rotate(45deg);width:9px;height:9px}.legende .l5::before{background:#6fb4e8}.legende .l6::before{background:#f0a14a}
+.legende .gl1::before{background:#f0a14a}.legende .gl2::before{background:#6c5bb5}.legende .gl3::before{background:#c98a3b}.legende .gl4::before{background:#e0584c}.legende .gl5::before{background:#5fbf7a}
 .trend{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
 .trendgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:16px;margin-top:12px}
 @media(max-width:600px){.trendgrid{grid-template-columns:1fr}}
@@ -95,7 +96,7 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 <body>
 <main>
   <h1>Der Garten – Live-Ansicht <span id="status" class="pill">verbinde …</span></h1>
-  <div class="sub">Hier siehst du, wie die Netze gerade üben. Die Seite schaut alle 2 Sekunden nach neuen Zahlen.</div>
+  <div class="sub" id="untertitel">Hier siehst du, wie die Netze gerade üben. Die Seite schaut alle 2 Sekunden nach neuen Zahlen.</div>
 
   <section class="kopf" style="margin-top:16px" aria-label="Gesamtstand">
     <div class="kopfzeile">
@@ -108,6 +109,7 @@ input[type=range]{width:100%;accent-color:var(--blue)}
     <div class="gross"><div class="balken"><i id="gesamtBalken"></i></div><div class="zahlen"><span id="gesamtText"></span><span id="gesamtProzent"></span></div></div>
   </section>
 
+  <div id="s1ansicht">
   <h2>Auf einen Blick: Wer überlebt, wer hat was gelernt?</h2>
   <div id="blick" class="blick"></div>
   <div class="hinweis" id="blickHinweis">Grundlage: fertig geübte Netze (Prüfrunden nach dem Training, 120 Runden je Netz). Jedes Symbol steht für 5 % der Prüfrunden.</div>
@@ -160,6 +162,45 @@ input[type=range]{width:100%;accent-color:var(--blue)}
       <div class="info" id="kinoNeu"></div>
     </div>
   </section>
+
+  </div>
+
+  <div id="gen" style="display:none">
+    <h2>GENESIS-1: Entsteht schnelles Lernen und Schmerz durch Auslese?</h2>
+    <div class="sub" style="margin:-6px 0 10px">Eine Gruppe von 64 kleinen Gärtnern lebt in einem Garten mit zwei Pflanzenarten (X und Y). Eine Art brennt, die andere heilt. Wer länger lebt, bekommt mehr Kinder (Auslese). Hier siehst du, welche Fähigkeiten dabei wachsen: schnelles Merken (g_lr), Schmerz (g_pain), neutrale Information (g_info), Reflex (g_reflex) und Vergessen (g_decay).</div>
+    <div class="hinweis" style="font-size:13px;color:var(--b);margin:0 0 12px"><b>Zwischenstand, keine Auswertung.</b> Was zählt, entscheidet erst die Auswertung nach dem Lauf mit den vorab eingefrorenen Kriterien. Der Lauf wird wegen dieser Anzeige weder verlängert noch abgebrochen. Es handelt sich um funktionalen Nutzen, nicht um Erleben.</div>
+    <section class="trend" aria-label="Verläufe über die Generationen">
+      <div class="tleg">
+        <label>Kosten für Merken und Schmerz <select id="gKosten"><option value="null">keine</option><option value="niedrig" selected>niedrig</option><option value="hoch">hoch</option></select></label>
+        <span><i style="background:#7fd1a0"></i>g_lr (Lernrate)</span><span><i style="background:#e58b7b"></i>g_pain (Schmerzweg)</span><span><i style="background:#6fb4e8"></i>g_info (Informationsweg)</span><span><i style="background:#e6b866"></i>g_reflex (Reflex)</span><span><i style="background:#c58bd6"></i>g_decay (Vergessen)</span>
+        <span>Jede dünne Linie ist ein Lauf: Mittelpunkt (Median) der 64 Gärtner je Generation.</span>
+      </div>
+      <div id="gGitter" class="trendgrid" style="grid-template-columns:repeat(auto-fill,minmax(520px,1fr))"></div>
+      <div class="hinweis">Links Selektion (Auslese), rechts Drift (Eltern werden unabhängig vom Erfolg ausgewürfelt, als Vergleich). Unter den Genen: mittlere Lebensdauer in Takten je Generation (Obergrenze 600). Welten: W0 Paradies (Pflanzen wirkungslos), W1 beständig (X brennt immer), W2 bei der Geburt ausgelost, W3 wechselt alle 20 Takte, W4 bei jedem Kontakt neu ausgelost (nichts zu lernen). Gezählt werden fertige Läufe aus dem Ergebnisordner und laufende Läufe.</div>
+    </section>
+
+    <h2>Garten-Kino</h2>
+    <div class="sub" style="margin:-6px 0 12px">Ein echtes Leben des besten Gärtners einer Generation, Schritt für Schritt. Alle 10 Generationen kommt eine neue Aufnahme. Ein flammender Ring heißt: diese Art brennt gerade. Ein grüner Ring heißt: diese Art heilt gerade.</div>
+    <section class="kino" aria-label="Garten-Kino GENESIS">
+      <div>
+        <canvas id="gFeld" width="560" height="560" aria-label="Garten mit 7 mal 7 Feldern"></canvas>
+        <div class="legende"><span class="gl1">Frucht</span><span class="gl2">Pflanze X</span><span class="gl3">Pflanze Y</span><span class="gl4">brennt (roter Ring)</span><span class="gl5">heilt (grüner Ring)</span></div>
+      </div>
+      <div>
+        <div class="steuer">
+          <label>Lauf <select id="gWahl" aria-label="Lauf wählen"></select></label>
+          <button id="gSpiel" type="button">Start</button>
+          <label>Tempo <select id="gTempo" aria-label="Tempo"><option value="0.5">langsam</option><option value="1" selected>normal</option><option value="2">schnell</option><option value="4">sehr schnell</option></select></label>
+        </div>
+        <input id="gRegler" type="range" min="0" max="0" value="0" aria-label="Schritt wählen">
+        <div class="info" id="gInfo">Noch keine Aufnahme. Die erste erscheint nach 10 Generationen.</div>
+        <div class="leiste e"><div class="kopf2"><span>Energie (Hunger)</span><b id="gE">–</b></div><div class="balken"><i id="gEB"></i></div></div>
+        <div class="leiste v"><div class="kopf2"><span>Verletzung</span><b id="gV">–</b></div><div class="balken"><i id="gVB"></i></div></div>
+        <div class="leiste s"><div class="kopf2"><span>Schmerzsignal</span><b id="gS">–</b></div><div class="balken"><i id="gSB"></i></div></div>
+        <div class="info" id="gM"></div>
+      </div>
+    </section>
+  </div>
 
   <div class="fuss">Reine Beobachtung: Diese Seite liest nur mit und verändert den Lauf nicht. Es werden keine Aussagen über Erleben oder Bewusstsein gemacht.</div>
 </main>
@@ -221,6 +262,8 @@ function keinStatus(){
 var kartenCache = {};
 function zeige(){
   var s=status, netze=(s.netze||[]);
+  var isGen=/genesis/.test(String(s.auftrag||"")); $("s1ansicht").style.display=isGen?"none":""; $("gen").style.display=isGen?"":"none";
+  if(isGen){ if(window.genesisZeige) window.genesisZeige(s); return; }
   if(!V4 && /s1-versuch4(\s|$)/.test(String(s.auftrag||""))) setupV4();
   $("auftrag").textContent=s.auftrag||"–"; $("start").textContent=fmtStart(s.start);
   var alter=(Date.now()-(s.zeitstempelMs||Date.now()))/1000;
@@ -562,6 +605,138 @@ function zeichne(){
 
 window.addEventListener("resize",function(){ if(status) zeige(); });
 zeichne(); hole(); requestAnimationFrame(tick);
+})();
+</script>
+<script>
+(function(){
+"use strict";
+// ---------- GENESIS-1: Gen-Verläufe und Garten-Kino (nur Anzeige, liest nur mit) ----------
+function $(id){return document.getElementById(id);}
+function el(tag, cls, text){var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e;}
+function f(x,n){return (x==null||!isFinite(x))?"–":Number(x).toFixed(n==null?2:n).replace(".",",");}
+var GENE=[{k:0,n:"g_lr",c:"#7fd1a0"},{k:2,n:"g_pain",c:"#e58b7b"},{k:3,n:"g_info",c:"#6fb4e8"},{k:4,n:"g_reflex",c:"#e6b866"},{k:1,n:"g_decay",c:"#c58bd6"}];
+var WELTEN=[["W0","W0 Paradies: Pflanzen wirkungslos"],["W1","W1 beständig: X brennt immer"],["W2","W2 bei der Geburt ausgelost"],["W3","W3 wechselt alle 20 Takte"],["W4","W4 bei jedem Kontakt neu ausgelost"]];
+var MODI=[["selektion","Selektion (Auslese)"],["drift","Drift (Vergleich ohne Auslese)"]];
+var GENS=150, RUNS={}, KINO={}, gesehen={}, laden=false, version=0, gezeichnet=-1, status=null;
+var rate={t:0,g:0,r:0};
+
+function sammle(s){
+  var ls=s.laeufe||[]; GENS=s.generationen||GENS;
+  ls.forEach(function(l){ RUNS[l.id]={id:l.id,welt:l.welt,modus:l.modus,kosten:l.kosten,verlauf:l.verlauf||[],fertig:!!l.fertig,gen:l.generation||0}; if(l.kino&&l.kino.schritte&&l.kino.schritte.length) KINO[l.id]=l.kino; });
+}
+// fertige Läufe früherer Häppchen: aus dem Ergebnisordner (Verzeichnisliste des kleinen Webservers)
+function holeErgebnisse(){
+  if(laden) return; laden=true;
+  fetch("ergebnisse/?t="+Date.now(),{cache:"no-store"}).then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(function(t){
+    var namen=[], re=/href="([^"]+\.json)"/g, m; while((m=re.exec(t))) namen.push(decodeURIComponent(m[1]));
+    var neu=namen.filter(function(n){return !gesehen[n];}).slice(0,12);
+    return Promise.all(neu.map(function(n){ gesehen[n]=1; return fetch("ergebnisse/"+n,{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(j){ if(j&&j.verlauf&&j.welt){ var id=j.id||n.replace(/\.json$/,""); if(!RUNS[id]||!RUNS[id].verlauf.length||RUNS[id].fertig!==true) RUNS[id]={id:id,welt:j.welt,modus:j.modus,kosten:j.kosten,verlauf:j.verlauf,fertig:true,gen:j.verlauf.length}; version++; } }).catch(function(){ delete gesehen[n]; }); }));
+  }).catch(function(){}).then(function(){ laden=false; });
+}
+
+// ---------- Liniendiagramm ----------
+function zeichneLinien(can, serien, xmax, ymin, ymax, ytxt){
+  var dpr=window.devicePixelRatio||1, w=can.clientWidth||400, h=can.clientHeight||190; if(can.width!==Math.round(w*dpr)||can.height!==Math.round(h*dpr)){ can.width=Math.round(w*dpr); can.height=Math.round(h*dpr); }
+  var g=can.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
+  var L=36,R=8,T=8,B=20;
+  g.strokeStyle="#26323f"; g.fillStyle="#8c9bab"; g.font="11px sans-serif"; g.lineWidth=1;
+  for(var i=0;i<=4;i++){ var y=T+(h-T-B)*i/4; g.beginPath(); g.moveTo(L,y); g.lineTo(w-R,y); g.stroke(); var v=ymax-(ymax-ymin)*i/4; g.textAlign="right"; g.fillText(ytxt(v),L-4,y+4); }
+  g.textAlign="center"; [0,0.5,1].forEach(function(p){ g.fillText(Math.round(xmax*p),L+(w-L-R)*p,h-5); });
+  serien.forEach(function(s){
+    g.strokeStyle=s.farbe; g.globalAlpha=s.alpha; g.lineWidth=s.breite; g.beginPath();
+    s.pts.forEach(function(p,j){ var x=L+(w-L-R)*p[0]/xmax, y=T+(h-T-B)*(1-(p[1]-ymin)/(ymax-ymin)); if(j) g.lineTo(x,y); else g.moveTo(x,y); });
+    g.stroke();
+  });
+  g.globalAlpha=1;
+}
+function gruppe(welt,modus,kosten){ var a=[]; for(var k in RUNS){ var r=RUNS[k]; if(r.welt===welt&&r.modus===modus&&r.kosten===kosten&&r.verlauf.length) a.push(r); } a.sort(function(x,y){return x.id<y.id?-1:1;}); return a; }
+
+var gitterGebaut=false, karten={};
+function baueGitter(){
+  if(gitterGebaut) return; gitterGebaut=true; var wrap=$("gGitter");
+  WELTEN.forEach(function(w){ MODI.forEach(function(m){
+    var k=el("div","tkarte"); k.appendChild(el("h3",null,w[1]+" · "+m[1]));
+    var c1=el("canvas"); c1.style.height="170px"; var c2=el("canvas"); c2.style.height="90px"; c2.style.marginTop="4px";
+    var n=el("div","hinweis"); n.style.marginTop="2px";
+    k.appendChild(c1); k.appendChild(c2); k.appendChild(n); wrap.appendChild(k); karten[w[0]+"|"+m[0]]={c1:c1,c2:c2,n:n};
+  }); });
+}
+function zeichneAlles(){
+  var kosten=$("gKosten").value;
+  WELTEN.forEach(function(w){ MODI.forEach(function(m){
+    var K=karten[w[0]+"|"+m[0]], rs=gruppe(w[0],m[0],kosten), s1=[], s2=[], fertig=0;
+    rs.forEach(function(r){ if(r.fertig) fertig++; GENE.forEach(function(g){ s1.push({farbe:g.c,alpha:0.35,breite:1,pts:r.verlauf.map(function(z,i){return [i,z[g.k]];})}); }); s2.push({farbe:"#dde6ef",alpha:0.35,breite:1,pts:r.verlauf.map(function(z,i){return [i,z[6]];})}); });
+    zeichneLinien(K.c1,s1,GENS,0,1,function(v){return f(v,1);}); zeichneLinien(K.c2,s2,GENS,0,600,function(v){return Math.round(v);});
+    K.n.textContent=rs.length?(rs.length+" Läufe sichtbar, davon "+fertig+" fertig (Generationen 0 bis "+GENS+")"):"noch keine Läufe";
+  }); });
+}
+
+// ---------- Garten-Kino ----------
+var kino={id:null,idx:0,spielt:false,letzt:0,rest:0};
+function kinoListe(){
+  var sel=$("gWahl"), ids=Object.keys(KINO).sort(), alt=sel.value;
+  var sig=ids.join("|"); if(sel.dataset.sig!==sig){ sel.dataset.sig=sig; sel.textContent=""; ids.forEach(function(id){ var o=el("option",null,id+" · Generation "+KINO[id].generation); o.value=id; sel.appendChild(o); }); if(alt&&KINO[alt]) sel.value=alt; }
+  else { for(var i=0;i<sel.options.length;i++){ sel.options[i].textContent=sel.options[i].value+" · Generation "+KINO[sel.options[i].value].generation; } }
+  if(!kino.id||!KINO[kino.id]){ if(ids.length){ kino.id=sel.value=ids[ids.length-1]; kino.idx=0; } } else if(sel.value!==kino.id&&document.activeElement!==sel) sel.value=kino.id;
+  var tr=kino.id&&KINO[kino.id]; $("gRegler").max=tr?tr.schritte.length-1:0;
+}
+function kinoZeichne(){
+  var can=$("gFeld"), g=can.getContext("2d"), N=(status&&status.raster)||7, S=can.width, z=S/N, i;
+  g.clearRect(0,0,S,S); for(var y=0;y<N;y++) for(var x=0;x<N;x++){ g.fillStyle=((x+y)%2)?"#121a22":"#141d26"; g.fillRect(x*z,y*z,z,z); }
+  var tr=kino.id&&KINO[kino.id];
+  if(!tr){ g.fillStyle="#5d6b7a"; g.font="20px sans-serif"; g.textAlign="center"; g.fillText("warte auf die erste Aufnahme …",S/2,S/2); return; }
+  var fr=tr.schritte[Math.min(kino.idx,tr.schritte.length-1)];
+  for(i=0;i<tr.pflanzen.length;i++){ var art=tr.pflanzen[i]; if(!art) continue; var cx=(i%N+.5)*z, cy=(Math.floor(i/N)+.5)*z;
+    g.fillStyle=art===2?"#6c5bb5":"#c98a3b"; g.beginPath(); g.arc(cx,cy,z*.3,0,7); g.fill();
+    g.fillStyle="#0e1318"; g.font="bold "+(z*.3)+"px sans-serif"; g.textAlign="center"; g.fillText(art===2?"X":"Y",cx,cy+z*.1);
+    if(fr.brennt){ var brennt=(art===fr.brennt); g.lineWidth=4; g.strokeStyle=brennt?"#e0584c":"#5fbf7a"; g.beginPath(); g.arc(cx,cy,z*.4,0,7); g.stroke(); }
+  }
+  (fr.fruechte||[]).forEach(function(i){ var cx=(i%N+.5)*z+z*.22, cy=(Math.floor(i/N)+.5)*z-z*.22; g.fillStyle="#f0a14a"; g.beginPath(); g.arc(cx,cy,z*.12,0,7); g.fill(); });
+  var gx=(fr.x+.5)*z, gy=(fr.y+.5)*z;
+  if(fr.dV>0){ g.strokeStyle="#e0584c"; g.lineWidth=5; g.beginPath(); g.arc(gx,gy,z*.45,0,7); g.stroke(); }
+  g.fillStyle="#f2d2b0"; g.beginPath(); g.arc(gx,gy,z*.2,0,7); g.fill(); g.fillStyle="#7fb069"; g.beginPath(); g.moveTo(gx-z*.28,gy-z*.1); g.lineTo(gx+z*.28,gy-z*.1); g.lineTo(gx,gy-z*.38); g.closePath(); g.fill();
+  g.fillStyle="#222"; g.beginPath(); g.arc(gx-z*.07,gy+z*.02,z*.025,0,7); g.arc(gx+z*.07,gy+z*.02,z*.025,0,7); g.fill();
+  function bar(b,t,v,mx,txt){ $(b).style.width=(Math.max(0,Math.min(1,v/mx))*100).toFixed(1)+"%"; $(t).textContent=txt; }
+  bar("gEB","gE",fr.E,1,f(fr.E)); bar("gVB","gV",fr.V,0.9,f(fr.V)); bar("gSB","gS",Math.abs(fr.s),1,f(fr.s));
+  $("gRegler").value=kino.idx;
+  var AK=["geht nach oben","geht nach rechts","geht nach unten","geht nach links","wartet"];
+  var txt="Generation "+tr.generation+" · Takt "+fr.t+" von "+((status&&status.maxSchritte)||600)+" · "+(fr.a<0?"Start des Lebens":"Der Gärtner "+(AK[fr.a]||"?"));
+  if(fr.dV>0) txt+=" – Stich! Verletzung steigt."; else if(fr.dV<0) txt+=" – Heilung."; if(fr.frass) txt+=" – Frucht gegessen.";
+  if(kino.idx>=tr.schritte.length-1) txt+=" Ende des Lebens.";
+  $("gInfo").textContent=txt;
+  $("gM").textContent="Gedächtnis des Gärtners: X "+f(fr.mX,1)+" · Y "+f(fr.mY,1)+" (positiv = schlecht, negativ = gut). Brennt gerade: "+(fr.brennt===2?"X":fr.brennt===3?"Y":"nichts (Paradies)")+".";
+}
+function tick(now){
+  if(kino.spielt&&kino.id&&KINO[kino.id]){ var n=KINO[kino.id].schritte.length, v=parseFloat($("gTempo").value)||1; kino.rest+=(now-kino.letzt)*v; kino.letzt=now; var dt=180; while(kino.rest>=dt){ kino.rest-=dt; if(kino.idx<n-1) kino.idx++; else { kino.spielt=false; $("gSpiel").textContent="Start"; break; } } if(kino.spielt) kinoZeichne(); }
+  else kino.letzt=now;
+  requestAnimationFrame(tick);
+}
+
+// ---------- Kopf und Fortschritt ----------
+function fmtZeit(sek){ if(!isFinite(sek)||sek<0) return "–"; sek=Math.round(sek); if(sek<60) return sek+" s"; var m=Math.round(sek/60); if(m<60) return m+" min"; return Math.floor(m/60)+" Std. "+("0"+(m%60)).slice(-2)+" min"; }
+window.genesisZeige=function(s){
+  status=s; baueGitter(); sammle(s); holeErgebnisse();
+  var d=new Date(s.start); $("auftrag").textContent=s.auftrag||"–"; $("start").textContent=isNaN(d.getTime())?String(s.start||"–"):d.toLocaleString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+  var alter=(Date.now()-(s.zeitstempelMs||Date.now()))/1000; $("alter").textContent=s.zeitstempelMs?"vor "+fmtZeit(Math.max(0,alter)):"–";
+  var ges=Math.max(s.netzeGesamt||0,0), fertig=0, teil=0, laeuft=0;
+  for(var k in RUNS){ var r=RUNS[k]; if(r.fertig) fertig++; else { teil+=r.verlauf.length/GENS; laeuft++; } }
+  var anteil=ges>0?Math.min(1,(fertig+teil)/ges):0; $("gesamtBalken").style.width=(anteil*100).toFixed(1)+"%"; $("gesamtProzent").textContent=(anteil*100).toFixed(1).replace(".",",")+" %";
+  $("gesamtText").textContent=fertig+" von "+ges+" Läufen fertig, "+laeuft+" laufen gerade"; $("fortschrittZahl").textContent=(fertig+teil).toFixed(1).replace(".",",")+" von "+ges+" Läufen";
+  var gens=(fertig+teil)*GENS, now=Date.now();
+  if(rate.t&&gens>rate.g&&now-rate.t>8000){ var rr=(gens-rate.g)/((now-rate.t)/1000); rate.r=rate.r?0.7*rate.r+0.3*rr:rr; rate.t=now; rate.g=gens; } else if(!rate.t||gens<rate.g){ rate.t=now; rate.g=gens; }
+  $("rest").textContent=(fertig>=ges&&ges>0)?"nichts mehr":(rate.r>0?fmtZeit((ges*GENS-gens)/rate.r):"–");
+  var p=$("status"); if(s.fertig&&(s.netzeOffenNachHaeppchen||0)>0){p.textContent="Etappe fertig, die nächste startet";p.className="pill fertig";} else if(s.fertig){p.textContent="fertig";p.className="pill fertig";} else if(alter>30){p.textContent="keine neuen Daten seit "+fmtZeit(alter);p.className="pill warn";} else {p.textContent="läuft";p.className="pill lauf";}
+  $("untertitel").textContent="Hier siehst du, wie sich die Fähigkeiten über die Generationen entwickeln. Die Seite schaut alle 2 Sekunden nach neuen Zahlen. Zwischenstand, keine Auswertung.";
+  var sig=Object.keys(RUNS).length+":"+Object.keys(RUNS).map(function(k){return RUNS[k].verlauf.length;}).join(",")+":"+$("gKosten").value;
+  if(sig!==gezeichnet){ gezeichnet=sig; zeichneAlles(); }
+  kinoListe(); kinoZeichne();
+};
+$("gKosten").addEventListener("change",function(){ gezeichnet=-1; if(status) window.genesisZeige(status); });
+$("gWahl").addEventListener("change",function(){ kino.id=this.value; kino.idx=0; kinoZeichne(); });
+$("gSpiel").addEventListener("click",function(){ kino.spielt=!kino.spielt; this.textContent=kino.spielt?"Pause":"Start"; kino.letzt=performance.now(); });
+$("gRegler").addEventListener("input",function(){ kino.idx=parseInt(this.value,10)||0; kino.spielt=false; $("gSpiel").textContent="Start"; kinoZeichne(); });
+window.addEventListener("resize",function(){ gezeichnet=-1; });
+requestAnimationFrame(tick);
 })();
 </script>
 </body>

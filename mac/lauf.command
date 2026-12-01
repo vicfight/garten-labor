@@ -12,6 +12,8 @@ export GARTEN_START=$(date -u +%Y-%m-%dT%H:%M:%SZ) GARTEN_AUFTRAG="$CMD"
 mkdir -p mac/live; rm -f mac/live/status.json
 # Ergebnisordner der Live-Seite: Link auf den Cache des aktuellen Auftrags (Versuch 4: dessen Cache; Machbarkeit: deren Cache); ein bestehender Link wird nur ersetzt, wenn er ein Symlink ist
 case "$CMD" in
+  *genesis*--g1-machbarkeit*) ERG_ZIEL=selbst/genesis/machbarkeit/cache ;;
+  *genesis*) ERG_ZIEL=selbst/genesis/cache ;;
   *--s1-versuch4-machbarkeit*) ERG_ZIEL=selbst/s1/versuch4/machbarkeit/cache ;;
   *--s1-versuch4*) ERG_ZIEL=selbst/s1/versuch4/cache ;;
   *) ERG_ZIEL=selbst/s1/pilot-a/cache ;;
@@ -42,7 +44,7 @@ echo "Auftrag: $CMD"
 echo "Git-Hash: $(git rev-parse HEAD 2>/dev/null) $(git status --porcelain --untracked-files=no 2>/dev/null | head -1 | sed 's/.*/(ungespeicherte Aenderungen!)/')"
 echo "Kerne gesamt: $NCPU, genutzt (GARTEN_KERNE): $KERNE"
 echo "Start: $(date)"
-for f in besitz/v2/kriterien.json regulation/v2/kriterien.json regulation/v3/kriterien.json selbst/s1/pilot-a-kriterien.json selbst/s1/transfer-definition-v2.json selbst/s1/explorativ-x1x2.json selbst/s1/versuch4-kriterien.json selbst/s1/versuch4-machbarkeit.json selbst/s1/versuch4-machbarkeit-v2.json; do [ -f "$f" ] && echo "Pruefsumme $f: $(shasum -a 256 "$f" | cut -d' ' -f1)"; done
+for f in besitz/v2/kriterien.json regulation/v2/kriterien.json regulation/v3/kriterien.json selbst/s1/pilot-a-kriterien.json selbst/s1/transfer-definition-v2.json selbst/s1/explorativ-x1x2.json selbst/s1/versuch4-kriterien.json selbst/s1/versuch4-machbarkeit.json selbst/s1/versuch4-machbarkeit-v2.json selbst/genesis/genesis1-definition.json; do [ -f "$f" ] && echo "Pruefsumme $f: $(shasum -a 256 "$f" | cut -d' ' -f1)"; done
 ./build.sh >/dev/null 2>&1 || { echo "Bauen fehlgeschlagen - bitte zuerst pruefen.command"; exit 1; }
 i=0
 while [ $i -lt 1000 ]; do

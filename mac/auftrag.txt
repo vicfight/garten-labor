@@ -1,1 +1,1 @@
-selbst --s1-versuch4-machbarkeit
+genesis --g1-machbarkeit
