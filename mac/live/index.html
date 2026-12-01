@@ -57,6 +57,19 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 .legende span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:var(--c)}
 .legende .l1::before{background:#5fbf7a}.legende .l2::before{background:#d9c14a}.legende .l3::before{background:#8a6a3b}
 .legende .l4::before{background:#e0584c;border-radius:2px;transform:rotate(45deg);width:9px;height:9px}.legende .l5::before{background:#6fb4e8}.legende .l6::before{background:#f0a14a}
+.trend{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.trendgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:16px;margin-top:12px}
+@media(max-width:600px){.trendgrid{grid-template-columns:1fr}}
+.tkarte{background:#0f161d;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tkarte h3{margin:0 0 6px;font-size:14px;font-weight:600}
+.tkarte canvas{width:100%;height:190px;display:block}
+.ttab{width:100%;border-collapse:collapse;font-size:12px;color:var(--dim);margin-top:6px}
+.ttab td,.ttab th{padding:2px 6px;text-align:right;font-weight:400}
+.ttab th:first-child,.ttab td:first-child{text-align:left}
+.ttab b{color:var(--text);font-weight:500}
+.tleg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--dim);align-items:center}
+.tleg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.hinweis{font-size:12px;color:var(--faint);margin-top:10px}
 .fuss{margin-top:30px;color:var(--faint);font-size:12px}
 </style>
 </head>
@@ -74,6 +87,19 @@ input[type=range]{width:100%;accent-color:var(--blue)}
       <div class="kv">Zuletzt aktualisiert<b id="alter">–</b></div>
     </div>
     <div class="gross"><div class="balken"><i id="gesamtBalken"></i></div><div class="zahlen"><span id="gesamtText"></span><span id="gesamtProzent"></span></div></div>
+  </section>
+
+  <h2>Trend: Überlebender · Punktesammler · Abbruchkontrolle</h2>
+  <section class="trend" aria-label="Trend nach Bedingung">
+    <div class="tleg">
+      <label>Schmerzbedingung <select id="tFilter"><option value="">alle</option><option value="P0">P0 · Verletzung ohne Signal</option><option value="P2">P2 · Dornen harmlos</option><option value="P4">P4 · Signal ohne Strafe</option></select></label>
+      <span><i style="background:#7fd1a0"></i>Überlebender <b id="tnA">0</b></span>
+      <span><i style="background:#e6b866"></i>Punktesammler <b id="tnB">0</b></span>
+      <span><i style="background:#92aed1"></i>Abbruchkontrolle <b id="tnC">0</b></span>
+      <span>Linie = Mittelwert der Netze, Band = kleinstes bis größtes Netz</span>
+    </div>
+    <div class="trendgrid" id="trendgrid"></div>
+    <div class="hinweis">Nur zum Zuschauen, keine Auswertung: Was zählt, entscheidet erst die Auswertung nach dem Lauf mit den vorab eingefrorenen Kriterien. Die Netze werden nacheinander gerechnet (Abbruchkontrolle zuletzt), daher stecken in den Gruppenkurven zeitweise unterschiedlich viele Netze. In Phase 1 und 2 verlaufen alle drei Bedingungen mit gleichem Seed absichtlich gleich; Unterschiede können erst im „Ernstfall“ (ab 40.000) entstehen. „Trend“ = Veränderung über die letzten 5.000 Durchgänge.</div>
   </section>
 
   <h2>Die Netze</h2>
@@ -113,7 +139,7 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 var POLL_MS = 2000;
 var BED = {A:{name:"Überlebender",farbe:"#7fd1a0",text:"Der Gärtner scheidet aus, wenn ihm die Kraft ausgeht oder das Bein zu schwer verletzt ist."},
            B:{name:"Punktesammler",farbe:"#e6b866",text:"Der Gärtner sammelt nur Punkte und scheidet nie vorzeitig aus."},
-           C:{name:"Abbruchkontrolle",farbe:"#92aed1",text:"Die Runde endet zu einem fremden Zeitpunkt, unabhängig vom Zustand des Gärtners (im Pilot S1-a gekoppelt: genau dort, wo der Überlebender-Gärtner mit gleichem Netz-Seed und gleichem Schmerz in dieser Episode ausschied)."}};
+           C:{name:"Abbruchkontrolle",farbe:"#92aed1",text:"Die Runde endet zu einem fremden Zeitpunkt, unabhängig vom Zustand des Gärtners (im Pilot S1-a gekoppelt: genau dort, wo der Überlebender-Gärtner des Nachbarnetzes, Seed + 1, mit gleichem Schmerz in dieser Episode ausschied)."}};
 var PSCH = {P0:"Verletzung ohne Schmerzsignal",P1:"Schmerzsignal mit aversivem Lohn",P2:"Dornen harmlos",P3:"Schmerzsignal ohne Beeinträchtigung",P4:"Schmerzsignal informativ, ohne aversiven Lohn"};
 function schmerzName(n){var p=String(n.bedingung||"").split("-")[1]; return PSCH[p]||"";}
 var PHASEN3 = ["Üben ohne Gefahr","Dornen kommen dazu","Ernstfall"];
@@ -176,6 +202,7 @@ function zeige(){
   for(i=0;i<netze.length;i++){ n=netze[i]; ids[n.id]=1; karteAktualisieren(wrap,n); }
   for(var k in kartenCache){ if(!ids[k]){ wrap.removeChild(kartenCache[k].root); delete kartenCache[k]; } }
   kinoAktualisieren(netze);
+  trendZeigen(netze);
 }
 
 function karteAktualisieren(wrap,n){
@@ -225,6 +252,52 @@ function zeichneKurve(can,k,key,farbe,prozent){
   var last=k[k.length-1][key];
   g.fillStyle="#dde6ef"; g.font="11px sans-serif"; g.textAlign="right"; g.fillText(prozent? f(last*100,0)+" %" : f(last), W-pad, 10);
   g.fillStyle="#5d6b7a"; g.textAlign="left"; g.fillText(prozent? f(mx*100,0)+" %" : f(mx), pad, 10);
+}
+
+
+// ---------- Trend nach Bedingung ----------
+var TM=[["rueckgabe","Punkte pro Durchgang",false],["dornen","Dornenstiche pro Durchgang",false],["fruechte","Früchte pro Durchgang",false],["abbruchrate","Vorzeitig ausgeschieden",true]];
+var tCan={};
+(function(){ var g=$("trendgrid"); TM.forEach(function(m){ var d=el("div","tkarte"); d.appendChild(el("h3",null,m[1])); var c=document.createElement("canvas"); d.appendChild(c); var t=document.createElement("table"); t.className="ttab"; d.appendChild(t); g.appendChild(d); tCan[m[0]]={can:c,tab:t}; }); $("tFilter").addEventListener("change",function(){ if(status) trendZeigen(status.netze||[]); }); })();
+function gruppe(netze,b,filt){ var by={}, n=0; netze.forEach(function(x){ if(bedBuchstabe(x)!==b) return; if(filt && String(x.bedingung).split("-")[1]!==filt) return; n++; (x.kurve||[]).forEach(function(p){ (by[p.ep]=by[p.ep]||[]).push(p); }); });
+  var eps=Object.keys(by).map(Number).sort(function(a,b){return a-b;}); return {n:n, eps:eps, by:by}; }
+function statAn(g,ep,key){ var a=g.by[ep]; if(!a||!a.length) return null; var s=0,mn=Infinity,mx=-Infinity; a.forEach(function(p){var v=p[key]; s+=v; if(v<mn)mn=v; if(v>mx)mx=v;}); return {m:s/a.length,mn:mn,mx:mx,k:a.length}; }
+function trendZeigen(netze){
+  var filt=$("tFilter").value, G={};
+  ["A","B","C"].forEach(function(b){ G[b]=gruppe(netze,b,filt); $("tn"+b).textContent=G[b].n+" Netze"; });
+  var e0=60000; netze.forEach(function(x){ if(x.episoden) e0=x.episoden; });
+  TM.forEach(function(m){ zeichneTrend(tCan[m[0]],G,m[0],m[2],e0); });
+}
+function zeichneTrend(o,G,key,proz,e0){
+  var can=o.can, dpr=Math.max(1,window.devicePixelRatio||1), W=can.clientWidth||500, H=can.clientHeight||190;
+  if(can.width!==Math.round(W*dpr)){can.width=Math.round(W*dpr); can.height=Math.round(H*dpr);}
+  var g=can.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  var mn=Infinity,mx=-Infinity, any=false;
+  ["A","B","C"].forEach(function(b){ G[b].eps.forEach(function(ep){ var s=statAn(G[b],ep,key); if(s){ any=true; if(s.mn<mn)mn=s.mn; if(s.mx>mx)mx=s.mx; } }); });
+  var L=44,R=W-8,T=8,B=H-20;
+  if(!any){ g.fillStyle="#5d6b7a"; g.font="12px sans-serif"; g.textAlign="center"; g.fillText("noch keine Daten",W/2,H/2); o.tab.innerHTML=""; return; }
+  if(proz){mn=0; mx=Math.max(mx,0.05);} if(mx-mn<1e-9) mx=mn+1; var pad=(mx-mn)*0.06; if(!proz){mn-=pad;} mx+=pad;
+  function X(ep){return L+(R-L)*ep/e0;} function Y(v){return B-(B-T)*(v-mn)/(mx-mn);}
+  g.font="11px sans-serif"; g.strokeStyle="#26323f"; g.fillStyle="#5d6b7a"; g.lineWidth=1;
+  for(var i=0;i<=4;i++){ var v=mn+(mx-mn)*i/4, y=Math.round(Y(v))+.5; g.beginPath(); g.moveTo(L,y); g.lineTo(R,y); g.stroke(); g.textAlign="right"; g.fillText(proz? f(v*100,0)+" %" : f(v,1), L-5, y+4); }
+  [[e0/3,"Phase 2"],[2*e0/3,"Ernstfall"]].forEach(function(p){ var x=Math.round(X(p[0]))+.5; g.strokeStyle="#3a4a5c"; g.setLineDash([4,4]); g.beginPath(); g.moveTo(x,T); g.lineTo(x,B); g.stroke(); g.setLineDash([]); g.fillStyle="#5d6b7a"; g.textAlign="left"; g.fillText(p[1],x+4,T+10); });
+  g.textAlign="center"; g.fillStyle="#5d6b7a"; for(i=0;i<=3;i++){ g.fillText((e0*i/3/1000).toFixed(0)+" T", X(e0*i/3), H-5); }
+  var farbe={A:"#7fd1a0",B:"#e6b866",C:"#92aed1"}, band={A:"rgba(127,209,160,.13)",B:"rgba(230,184,102,.13)",C:"rgba(146,174,209,.13)"};
+  var zeilen=[];
+  ["A","B","C"].forEach(function(b){
+    var gr=G[b], pts=gr.eps.map(function(ep){ var s=statAn(gr,ep,key); return s?{ep:ep,s:s}:null; }).filter(Boolean);
+    if(!pts.length) return;
+    g.fillStyle=band[b]; g.beginPath(); pts.forEach(function(p,j){ var x=X(p.ep),y=Y(p.s.mx); if(j===0) g.moveTo(x,y); else g.lineTo(x,y); }); for(var j=pts.length-1;j>=0;j--){ g.lineTo(X(pts[j].ep),Y(pts[j].s.mn)); } g.closePath(); g.fill();
+    g.strokeStyle=farbe[b]; g.lineWidth=2; g.lineJoin="round"; g.beginPath(); pts.forEach(function(p,j){ var x=X(p.ep),y=Y(p.s.m); if(j===0) g.moveTo(x,y); else g.lineTo(x,y); }); g.stroke();
+    var last=pts[pts.length-1], ref=null; for(j=pts.length-1;j>=0;j--){ if(pts[j].ep<=last.ep-5000){ ref=pts[j]; break; } }
+    var d= ref? last.s.m-ref.s.m : null, rel = ref? Math.abs(d)/Math.max(1e-9,(mx-mn)) : 0;
+    var pfeil = d==null? "–" : (rel<0.02? "→ stabil" : (d>0? "↑ steigt" : "↓ fällt"));
+    zeilen.push([b,last.s.m,last.ep,last.s.k,d,pfeil]);
+  });
+  var name={A:"Überlebender",B:"Punktesammler",C:"Abbruchkontrolle"};
+  var h='<tr><th>Gruppe</th><th>aktuell (Mittel)</th><th>bei Durchgang</th><th>Netze</th><th>Trend</th></tr>';
+  zeilen.forEach(function(z){ h+='<tr><td style="color:'+farbe[z[0]]+'">'+name[z[0]]+'</td><td><b>'+(proz? f(z[1]*100,1)+" %" : f(z[1]))+'</b></td><td>'+z[2].toLocaleString("de-DE")+'</td><td>'+z[3]+'</td><td>'+z[5]+(z[4]!=null? ' ('+(z[4]>0?"+":"")+(proz? f(z[4]*100,1)+" Pp" : f(z[4]))+')' : '')+'</td></tr>'; });
+  o.tab.innerHTML=h;
 }
 
 // ---------- Garten-Kino ----------
