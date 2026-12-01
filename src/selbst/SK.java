@@ -59,4 +59,12 @@ public final class SK {
     public static double erkenn(double hS) { return DMAX * StrictMath.exp(-SIGMAX * (1 - hS) / SIGD); }
     /** Stationaere Naeherung der Schmerzintensitaet (Habituation im Gleichgewicht, keine Daempfung); nur fuer den Planer. */
     public static double schmerzStat(double v) { return StrictMath.tanh(PGAIN * v * (1 - HAB * v)); }
+
+    // ---- Transfertest "Brennnessel" (NUR Testphase, nie im Training; vorab eingefroren, siehe selbst/s1/transfer-definition.json) ----
+    /** Brennnesseln: Entstehung PN je Schritt (hoechstens MAXNT zugleich), Lebensdauer LN, Handverletzung H += DHN je Beruehrung, Heilung HEALN je Schritt Warten;
+     *  Beeintraechtigung: Giessen misslingt mit HANDM*H (Wasser verschuettet), Sichtradius und Erkennung wie Dornen; Sichtkanal 16..18 (Flag, relative Position). */
+    public static final double PN = 0.10, DHN = 0.30, HEALN = 0.03, HANDM = 0.50;
+    public static final int LN = 40, MAXNT = 4;
+    /** Agenten-Eingang: SWelt.OD (16) plus drei Brennnessel-Kanaele (im Training immer 0). */
+    public static final int OD_A = 19;
 }

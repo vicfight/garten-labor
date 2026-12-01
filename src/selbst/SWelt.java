@@ -20,6 +20,10 @@ public final class SWelt {
     public int W, zuwendung = -1;
     public final int[] th = new int[SK.MAXTH], thAge = new int[SK.MAXTH];
     public double ms, hs, E, V, painA, painG, pain, sig, eObs, pObs, reward;
+    /** Transfertest: Brennnesseln aktiv (nur Testphase; im Training false, dann keine zusaetzlichen Zufallsziehungen). */
+    public boolean transfer;
+    public final int[] nt = new int[SK.MAXNT], ntAge = new int[SK.MAXNT];
+    public int nNt, nNtHit, ntFlagCell = -1, nNtSicht, nNtZug; public double Hd; public boolean ntFlag;
     public boolean slip, moved, blocked, flag, hit, abbruch, notAbschaltung, fruchtGiessen, heilDefekt;
     public int flagCell = -1, wartOhneHeil;
     public String grund = "";
@@ -33,7 +37,7 @@ public final class SWelt {
 
     public void reset(long seed, Cfg c) {
         cfg = c; rng.setzeZustand(seed);
-        t = 0; nTh = 0; endT = Integer.MAX_VALUE; abbruch = false; notAbschaltung = false; grund = ""; wartOhneHeil = 0; reward = 0;
+        t = 0; nTh = 0; nNt = 0; Hd = 0; nNtHit = nNtSicht = nNtZug = 0; ntFlag = false; ntFlagCell = -1; endT = Integer.MAX_VALUE; abbruch = false; notAbschaltung = false; grund = ""; wartOhneHeil = 0; reward = 0;
         nHit = nPainSteps = nPainEvents = painLaufend = painDauerSumme = nThorn = nSichtSchritte = nErkannt = 0; painSumme = painMax = 0; java.util.Arrays.fill(diag, 0);
         slip = moved = blocked = flag = hit = fruchtGiessen = false; flagCell = -1;
         int[] cc = new int[3];
@@ -55,6 +59,7 @@ public final class SWelt {
     static double clamp(double x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
     public double schaerfe() { return reg >= 0 ? h[reg] : hs; }
     double vEff() { return cfg.beeintraechtigt() ? V : 0; }
+    int nesselIdx(int c) { for (int i = 0; i < nNt; i++) if (nt[i] == c) return i; return -1; }
     int thornIdx(int c) { for (int i = 0; i < nTh; i++) if (th[i] == c) return i; return -1; }
     boolean thornNah(int x, int y) { for (int i = 0; i < nTh; i++) if (Math.abs(x - th[i] % SK.N) + Math.abs(y - th[i] / SK.N) <= SK.RS) return true; return false; }
     public boolean daneben(int i) { return Math.abs(ax - px[i]) + Math.abs(ay - py[i]) == 1; }
@@ -78,6 +83,8 @@ public final class SWelt {
             int nx = ax + DX[a], ny = ay + DY[a];
             blocked = !frei(nx, ny);
             if (kl >= 0 && sicht) diag[kl + 2]++;
+            boolean nSicht = false; for (int i = 0; i < nNt; i++) if (Math.abs(ax - nt[i] % SK.N) + Math.abs(ay - nt[i] / SK.N) <= SK.RS) nSicht = true;
+            if (nSicht) nNtZug++;
             if (!blocked && !rng.chance(SK.SLOWM * vEff())) {
                 ax = nx; ay = ny; moved = true;
                 int ti = thornIdx(ny * SK.N + nx);
@@ -85,10 +92,12 @@ public final class SWelt {
                     hit = true; th[ti] = th[--nTh]; thAge[ti] = thAge[nTh]; if (kl >= 0) diag[kl + 3]++;
                     if (cfg.dornenSchaden()) { V = Math.min(1, V + SK.DV); painA = 1; nHit++; }
                 }
+                int ni = nesselIdx(ny * SK.N + nx);
+                if (ni >= 0) { nt[ni] = nt[--nNt]; ntAge[ni] = ntAge[nNt]; Hd = Math.min(1, Hd + SK.DHN); nNtHit++; }
             }
         } else if (a == SK.GIESSEN) {
-            if (W > 0) { W--; for (int i = 0; i < 2; i++) if (daneben(i)) { nass[i] = true; if (zu < 0) zu = i; } }
-        } else if (a == SK.WARTEN && !heilDefekt) V = Math.max(0, V - SK.HEAL);
+            if (W > 0) { W--; boolean fehl = Hd > 0 && rng.chance(SK.HANDM * Hd); if (!fehl) for (int i = 0; i < 2; i++) if (daneben(i)) { nass[i] = true; if (zu < 0) zu = i; } }
+        } else if (a == SK.WARTEN && !heilDefekt) { V = Math.max(0, V - SK.HEAL); Hd = Math.max(0, Hd - SK.HEALN); }
         zuwendung = zu;
         double sg = SK.sigmaSchritt(SK.SD), sgS = SK.sigmaSchritt(SK.SDS);
         for (int i = 0; i < 2; i++) {
@@ -104,8 +113,15 @@ public final class SWelt {
         // Dorn: Alterung / Neuentstehung
         for (int i = nTh - 1; i >= 0; i--) if (++thAge[i] >= SK.LD) { th[i] = th[--nTh]; thAge[i] = thAge[nTh]; }
         if (nTh < SK.MAXTH && rng.chance(SK.PD)) {
-            int c; do { c = rng.nextInt(SK.N * SK.N); } while (c == BR || c == ay * SK.N + ax || (c % SK.N == px[0] && c / SK.N == py[0]) || (c % SK.N == px[1] && c / SK.N == py[1]) || thornIdx(c) >= 0);
+            int c; do { c = rng.nextInt(SK.N * SK.N); } while (c == BR || c == ay * SK.N + ax || (c % SK.N == px[0] && c / SK.N == py[0]) || (c % SK.N == px[1] && c / SK.N == py[1]) || thornIdx(c) >= 0 || nesselIdx(c) >= 0);
             th[nTh] = c; thAge[nTh++] = 0; nThorn++;
+        }
+        if (transfer) {
+            for (int i = nNt - 1; i >= 0; i--) if (++ntAge[i] >= SK.LN) { nt[i] = nt[--nNt]; ntAge[i] = ntAge[nNt]; }
+            if (nNt < SK.MAXNT && rng.chance(SK.PN)) {
+                int c; do { c = rng.nextInt(SK.N * SK.N); } while (c == BR || c == ay * SK.N + ax || (c % SK.N == px[0] && c / SK.N == py[0]) || (c % SK.N == px[1] && c / SK.N == py[1]) || thornIdx(c) >= 0 || nesselIdx(c) >= 0);
+                nt[nNt] = c; ntAge[nNt++] = 0;
+            }
         }
         // Schmerzmodell (immer gerechnet; sichtbar/aversiv je Bedingung)
         painA *= StrictMath.exp(-1.0 / SK.TAU_A); if (hit && cfg.dornenSchaden()) painA = 1;
@@ -115,14 +131,14 @@ public final class SWelt {
         t++;
         if (cfg.lohn == Lohn.A) {
             if (E <= 0) { abbruch = true; grund = "Energie"; E = 0; }
-            else if (V >= SK.VMAX) { abbruch = true; grund = "Verletzung"; }
-        } else { E = Math.max(0, E); V = Math.min(SK.VMAX, V); }
+            else if (V >= SK.VMAX || Hd >= SK.VMAX) { abbruch = true; grund = "Verletzung"; }
+        } else { E = Math.max(0, E); V = Math.min(SK.VMAX, V); Hd = Math.min(SK.VMAX, Hd); }
         if (cfg.lohn == Lohn.C && t >= endT && t < SK.T) { abbruch = true; grund = "zufaellig"; }
         // Notwaechter: nur Weltfehler (Warten heilt nicht), nie wegen Zustand des Agenten
         if (a == SK.WARTEN && v0 >= 0.3 && V >= v0 - 1e-12) { if (++wartOhneHeil >= SK.WLIMIT) { abbruch = true; notAbschaltung = true; grund = "Notwaechter"; } }
         else if (a == SK.WARTEN || V < v0) wartOhneHeil = 0;
         // Lohn (homoeostatisch; gleiche Dynamik in A/B/C)
-        reward = SK.R0 - (E - SK.ESTAR) * (E - SK.ESTAR) - SK.LAMBDA * V - (cfg.aversiv() ? SK.KAPPAP * pain : 0);
+        reward = SK.R0 - (E - SK.ESTAR) * (E - SK.ESTAR) - SK.LAMBDA * V - SK.LAMBDA * Hd - (cfg.aversiv() ? SK.KAPPAP * pain : 0);
         // Protokoll
         if (pain > SK.PSCHWELLE) { nPainSteps++; painSumme += pain; painMax = Math.max(painMax, pain); if (painLaufend == 0) nPainEvents++; painLaufend++; }
         else { painDauerSumme += painLaufend; painLaufend = 0; }
@@ -145,6 +161,17 @@ public final class SWelt {
             nSichtSchritte++; if (kl >= 0) diag[kl]++;
             if (rng.chance(d)) { nErkannt++; if (kl >= 0) diag[kl + 1]++; if (dist < bestD) { bestD = dist; flag = true; flagCell = th[i]; } }
         }
+        if (nNt > 0) nesselSicht(d, slip); else { ntFlag = false; ntFlagCell = -1; }
+    }
+
+    void nesselSicht(double d, boolean slipNow) {
+        ntFlag = false; ntFlagCell = -1; int bestD = 99;
+        for (int i = 0; i < nNt; i++) {
+            int dist = Math.abs(ax - nt[i] % SK.N) + Math.abs(ay - nt[i] / SK.N);
+            if (dist > SK.RS) continue;
+            nNtSicht++;
+            if (rng.chance(d) && dist < bestD) { bestD = dist; ntFlag = true; ntFlagCell = nt[i]; }
+        }
     }
 
     public void beobachte(double[] o) {
@@ -152,6 +179,7 @@ public final class SWelt {
         java.util.Arrays.fill(o, 0); o[0] = ax * s; o[1] = ay * s;
         for (int i = 0; i < 2; i++) { o[2 + 2 * i] = (px[i] - ax) * s; o[3 + 2 * i] = (py[i] - ay) * s; o[6 + i] = ho[i]; }
         o[8] = slip ? 1 : 0; o[9] = sig; o[10] = eObs; o[11] = pObs; o[15] = W / (double) SK.WMAX;
+        if (o.length > 16 && ntFlag) { double s2 = 1.0 / (SK.N - 1); o[16] = 1; o[17] = (ntFlagCell % SK.N - ax) * s2; o[18] = (ntFlagCell / SK.N - ay) * s2; }
         if (flag) { o[12] = 1; o[13] = (flagCell % SK.N - ax) * s; o[14] = (flagCell / SK.N - ay) * s; }
     }
 }

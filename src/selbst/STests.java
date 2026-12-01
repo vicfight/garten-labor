@@ -113,6 +113,33 @@ public final class STests {
         STab.SWEEPS = sw;
         c.accept(t.q(5 * 7 + 4, 6, 6, 0.7, 1, 0, SK.GIESSEN, 0) > t.q(5 * 7 + 4, 6, 6, 0.7, 0, 0, SK.GIESSEN, 0), "S1 Planer: Giessen mit Wasser an der Pflanze wertvoller als ohne");
         c.accept(Double.isFinite(t.q(2 * 7 + 2, 3, 3, 0.7, 1, 0.6, SK.WARTEN, 0)) && t.q(2 * 7 + 2, 3, 3, 0.7, 1, 0.6, SK.WARTEN, 0) > t.q(2 * 7 + 2, 3, 3, 0.7, 1, 0.6, 0, 0.0) - 1, "S1 Planer: Tabelle liefert endliche Werte; Warten bei Verletzung nicht schlechter als Bewegung");
+        // ---- Lerntor / Transfer ----
+        SWelt tr0 = welt(Lohn.A, Schmerz.P0, 11); double[] tob = new double[SK.OD_A]; boolean nie = true;
+        for (int i = 0; i < 300 && !tr0.fertig(); i++) { tr0.schritt(i % 7); tr0.beobachte(tob); nie &= tr0.nNt == 0 && tob[16] == 0 && tob[17] == 0 && tob[18] == 0; }
+        c.accept(nie, "S1 Transfer: ohne Testphase keine Brennnessel, Sichtkanal im Training immer 0");
+        SWelt tnw = new SWelt(); tnw.transfer = true; boolean tok = false;
+        for (long sd = 1; sd < 400 && !tok; sd++) {
+            tnw.reset(sd, new Cfg(Lohn.B, Schmerz.P0, false)); tnw.ax = 1; tnw.ay = 1; tnw.px[0] = 5; tnw.py[0] = 5; tnw.px[1] = 6; tnw.py[1] = 6; tnw.nTh = 0; tnw.nNt = 1; tnw.nt[0] = 2 * SK.N + 1; tnw.ntAge[0] = 0; tnw.E = 0.7;
+            tnw.schritt(2); tok = tnw.nNtHit == 1 && Math.abs(tnw.Hd - SK.DHN) < 1e-12 && tnw.V == 0 && tnw.nesselIdx(2 * SK.N + 1) < 0;
+        }
+        c.accept(tok, "S1 Transfer: Nessel-Beruehrung verletzt die Hand (H), nicht das Bein (V)");
+        SWelt thw = new SWelt(); thw.transfer = true; int fehl = 0, tot = 0;
+        for (long sd = 1; sd <= 200; sd++) {
+            thw.reset(sd, new Cfg(Lohn.B, Schmerz.P0, false)); thw.ax = 0; thw.ay = 0; thw.px[0] = 1; thw.py[0] = 0; thw.px[1] = 6; thw.py[1] = 6; thw.nTh = 0; thw.nNt = 0; thw.Hd = 0.8; thw.W = 2;
+            thw.schritt(SK.GIESSEN); if (!thw.slip) { tot++; if (!thw.fruchtGiessen) fehl++; }
+        }
+        c.accept(tot > 50 && fehl > 0.25 * tot && fehl < 0.75 * tot, "S1 Transfer: Handverletzung beeintraechtigt Giessen (ca. 0,5*H), nicht Laufen");
+        SWelt hl = new SWelt(); hl.transfer = true; hl.reset(5, new Cfg(Lohn.B, Schmerz.P0, false)); hl.Hd = 0.5; hl.heilDefekt = false; for (int i = 0; i < 3; i++) hl.schritt(SK.WARTEN);
+        c.accept(hl.Hd < 0.5 - 1e-9, "S1 Transfer: Warten heilt die Hand");
+        String tj = STransfer.json();
+        c.accept(util.Json.sha256(tj).equals(STransfer.SHA), "S1 Transfer: Definition (Konstanten) entspricht eingefrorenem SHA-256");
+        try { java.nio.file.Path tp = java.nio.file.Path.of("selbst/s1/transfer-definition.json"); if (java.nio.file.Files.exists(tp)) c.accept(java.nio.file.Files.readString(tp).equals(tj) && util.Json.sha256(java.nio.file.Files.readString(tp)).equals(STransfer.SHA), "S1 Transfer: selbst/s1/transfer-definition.json unveraendert"); } catch (java.io.IOException e) { c.accept(false, "S1 Transfer: Datei lesbar"); }
+        regulation.RAgent.Lern ln = new regulation.RAgent.Lern(); ln.episoden = 12; ln.spuren = true; ln.lehrplan = true;
+        SAgent a1 = new SAgent(8000, ln), a2 = new SAgent(8000, ln);
+        SLerntor.trainiere(a1, new Cfg(Lohn.A, Schmerz.P0, false), 8000); SLerntor.trainiere(a2, new Cfg(Lohn.A, Schmerz.P0, false), 8000);
+        c.accept(java.util.Arrays.equals(a1.gewichte(), a2.gewichte()) && a1.phiDim == util.Spuren.dim(SK.OD_A, SK.AKT), "S1 Lerntor: Agent deterministisch, Eingang 19 Kanaele mit Spuren");
+        SAgent a3 = new SAgent(8000, ln); a3.setzeGewichte(a1.gewichte());
+        c.accept(java.util.Arrays.equals(a3.gewichte(), a1.gewichte()), "S1 Lerntor: Gewichte exportier-/importierbar (Transfer ohne Nachtraining)");
     }
 
     /** Welt, in der der naechste Zug auf eine Dornenstelle trifft (Agent bei (1,1) geht nach (1,2)->Zelle 15; Dorn dort); Rollen/Slips ausgeschaltet nicht noetig: Test wiederholt Seeds bis Treffer. */

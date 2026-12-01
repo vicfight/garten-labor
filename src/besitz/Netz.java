@@ -20,6 +20,17 @@ public final class Netz {
         for (int i = 0; i < w2.length; i++) w2[i] = (r.nextDouble() * 2 - 1) * s2;
     }
 
+    /** Gewichte als flache Liste (w1, b1, w2, b2); nur fuer Zwischenspeicher/Transfertests, aendert nichts am Training. */
+    public double[] gewichte() {
+        double[] g = new double[w1.length + b1.length + w2.length + b2.length]; int o = 0;
+        for (double[] a : new double[][]{w1, b1, w2, b2}) { System.arraycopy(a, 0, g, o, a.length); o += a.length; }
+        return g;
+    }
+    public void setzeGewichte(double[] g) {
+        int o = 0;
+        for (double[] a : new double[][]{w1, b1, w2, b2}) { System.arraycopy(g, o, a, 0, a.length); o += a.length; }
+    }
+
     public void kopiereVon(Netz o) {
         System.arraycopy(o.w1, 0, w1, 0, w1.length); System.arraycopy(o.b1, 0, b1, 0, nH);
         System.arraycopy(o.w2, 0, w2, 0, w2.length); System.arraycopy(o.b2, 0, b2, 0, nOut);
