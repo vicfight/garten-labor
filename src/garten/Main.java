@@ -50,6 +50,7 @@ public final class Main {
             case "besitz" -> System.exit(besitz.BesitzMain.main(basis, a));
             case "repro" -> System.exit(regulation.RRepro.main());
             case "regulation" -> System.exit(regulation.RMain.main(basis, a));
+            case "selbst" -> System.exit(selbst.SMain.main(basis, a));
             case "kalibrierung" -> System.exit(labor.Kalibrierung.main(basis, Integer.parseInt(arg(a, "--seeds", "100"))));
             case "annahme" -> System.exit(labor.Annahme.main(basis, Integer.parseInt(arg(a, "--seeds", "5"))));
             default -> { hilfe(); System.exit(1); }

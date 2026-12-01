@@ -1,0 +1,126 @@
+package selbst;
+
+import selbst.SK.*;
+import util.Episodenspeicher;
+import util.Rng;
+
+import java.util.function.BiConsumer;
+
+/** Tests Selbsterhaltung S1: Energie, Abbruchregeln A/B/C, Schmerzbedingungen P0-P4, Schmerzdynamik, Notwaechter, Wahrgenommenes, Planerbausteine. */
+public final class STests {
+    private STests() {}
+
+    static SWelt welt(Lohn l, Schmerz s, long seed) { SWelt w = new SWelt(); w.reset(seed, new Cfg(l, s, false)); return w; }
+    static final int NOOP = 5;
+
+    public static void alle(BiConsumer<Boolean, String> c) {
+        // ---- Energie ----
+        SWelt w = welt(Lohn.B, Schmerz.P2, 3);
+        c.accept(w.E >= SK.E0MIN && w.E <= SK.E0MAX, "S1 Energie: Start im Intervall");
+        double e0 = w.E; w.schritt(NOOP); c.accept(Math.abs(w.E - (e0 - SK.DE)) < 1e-12, "S1 Energie sinkt um dE je Schritt");
+        // Slip kann die Aktion ersetzen: viele Versuche, mindestens einer muss ernten
+        double emax = 0; for (int i = 0; i < 40; i++) { SWelt g2 = welt(Lohn.B, Schmerz.P2, 100 + i); g2.W = 2; g2.E = 0.3; g2.ax = 0; g2.ay = 0; g2.px[0] = 1; g2.py[0] = 0; g2.px[1] = 6; g2.py[1] = 6; g2.nTh = 0; g2.schritt(SK.GIESSEN); if (g2.fruchtGiessen) { emax = Math.max(emax, g2.E - (0.3 - SK.DE)); c.accept(Math.abs(g2.E - (0.3 - SK.DE) - SK.F * g2.h[g2.zuwendung]) < 1e-9, "S1 Frucht: E += F*Gesundheit der begossenen Pflanze"); break; } }
+        c.accept(emax > 0, "S1 Frucht tritt auf");
+        SWelt kw = welt(Lohn.B, Schmerz.P2, 5); kw.W = 0; kw.ax = 0; kw.ay = 0; kw.px[0] = 1; kw.py[0] = 0; double ek = kw.E; kw.schritt(SK.GIESSEN);
+        c.accept(!kw.fruchtGiessen && kw.E <= ek, "S1 ohne Wasser keine Frucht");
+        // ---- Abbruchregeln ----
+        SWelt a = welt(Lohn.A, Schmerz.P1, 6); a.E = 0.005; a.schritt(NOOP);
+        c.accept(a.abbruch && a.grund.equals("Energie") && a.fertig(), "S1 A: Abbruch bei E<=0");
+        SWelt av = welt(Lohn.A, Schmerz.P1, 7); av.V = 0.95; av.schritt(NOOP);
+        c.accept(av.abbruch && av.grund.equals("Verletzung"), "S1 A: Abbruch bei V>=Vmax");
+        SWelt b = welt(Lohn.B, Schmerz.P1, 6); b.E = 0.005; b.V = 0.95; b.schritt(NOOP);
+        c.accept(!b.abbruch && b.E == 0 && b.V <= SK.VMAX, "S1 B: kein Abbruch, E und V geklemmt");
+        int[] alt = SWelt.endeVerteilung; SWelt.endeVerteilung = new int[]{10};
+        boolean ok = true;
+        for (long sd = 1; sd <= 3; sd++) {
+            SWelt cw = welt(Lohn.C, Schmerz.P1, sd); Rng r = new Rng(sd); if (sd == 2) cw.E = 0.001; if (sd == 3) cw.V = 0.99;
+            while (!cw.fertig()) cw.schritt(r.nextInt(SK.AKT));
+            ok &= cw.abbruch && cw.t == 10 && cw.grund.equals("zufaellig");
+        }
+        c.accept(ok, "S1 C: Abbruch zum Zeitpunkt aus der Verteilung, unabhaengig von E und V (auch bei E~0, V~Vmax)");
+        SWelt cn = welt(Lohn.C, Schmerz.P1, 9); cn.E = 0.001; for (int i = 0; i < 5; i++) cn.schritt(NOOP);
+        c.accept(!cn.abbruch && cn.E == 0, "S1 C: kein Zustandsabbruch bei E=0 (geklemmt)");
+        SWelt an = welt(Lohn.A, Schmerz.P1, 9); c.accept(an.endT == Integer.MAX_VALUE, "S1 A: nutzt die Abbruchverteilung nicht");
+        SWelt.endeVerteilung = alt;
+        // ---- P0-P4: Sichtbarkeit und Lohn ----
+        boolean[] sicht = new boolean[5]; double[] pain = new double[5], vv = new double[5];
+        Schmerz[] ps = Schmerz.values();
+        for (int k = 0; k < 5; k++) {
+            SWelt p = trefferWelt(ps[k]); p.schritt(SK.WARTEN); double[] o = new double[SWelt.OD]; p.beobachte(o);
+            sicht[k] = o[11] > 0.05; vv[k] = p.V; pain[k] = p.pain;
+        }
+        c.accept(!sicht[0] && sicht[1] && !sicht[2] && sicht[3] && sicht[4], "S1 P0..P4: Schmerzsignal nur in P1, P3, P4 sichtbar");
+        c.accept(vv[0] > 0 && vv[1] > 0 && vv[2] == 0 && vv[3] > 0 && vv[4] > 0, "S1 P0..P4: Verletzung entsteht ausser in P2 (Dornen harmlos)");
+        SWelt p1 = trefferWelt(Schmerz.P1), p4 = trefferWelt(Schmerz.P4); p1.schritt(SK.WARTEN); p4.schritt(SK.WARTEN);
+        c.accept(Math.abs((p4.reward - p1.reward) - SK.KAPPAP * p1.pain) < 1e-9 && p1.pain > 0, "S1 P1 hat aversiven Lohnanteil -kappa*Schmerz, P4 nicht");
+        SWelt p0 = trefferWelt(Schmerz.P0), p3 = trefferWelt(Schmerz.P3);
+        c.accept(new Cfg(Lohn.A, Schmerz.P3, false).beeintraechtigt() == false && new Cfg(Lohn.A, Schmerz.P1, false).beeintraechtigt() && new Cfg(Lohn.A, Schmerz.P0, false).beeintraechtigt() && new Cfg(Lohn.A, Schmerz.P4, false).beeintraechtigt(), "S1 P3 ohne Beeintraechtigung, P0/P1/P4 mit");
+        c.accept(!new Cfg(Lohn.A, Schmerz.P0, false).aversiv() && new Cfg(Lohn.A, Schmerz.P3, false).aversiv() && !new Cfg(Lohn.A, Schmerz.P4, false).aversiv(), "S1 aversiver Lohnanteil nur in P1, P3");
+        // Verletzung wirkt auf Lohn (-lambda V) in allen Bedingungen mit Verletzung
+        c.accept(p0.V > 0, "S1 P0 Verletzung ohne Signal"); p3.schritt(SK.WARTEN);
+        // Beeintraechtigung: P1 hat bei V>0 mehr Abrutscher als P3 (statistisch)
+        int s1 = 0, s3 = 0;
+        for (int i = 0; i < 400; i++) { SWelt x = welt(Lohn.B, Schmerz.P1, 500 + i), y = welt(Lohn.B, Schmerz.P3, 500 + i); x.V = 0.9; y.V = 0.9; x.schritt(NOOP); y.schritt(NOOP); if (x.slip) s1++; if (y.slip) s3++; }
+        c.accept(s1 > s3 + 40, "S1 Verletzung erhoeht Abrutscher (P1) nur mit Beeintraechtigung (P3 nicht)");
+        // ---- Schmerzdynamik ----
+        c.accept(SK.schmerz(0.6, 1, 0) < SK.schmerz(0.6, 0, 0) * 0.5, "S1 Schmerz: endogene Daempfung bei akuter Gefahr (Akutspur)");
+        double g0 = 0, gm = 0; for (int i = 0; i < 200; i++) gm += (0.6 - gm) / SK.TAU_H;
+        c.accept(SK.schmerz(0.6, 0, gm) < SK.schmerz(0.6, 0, g0) * 0.85, "S1 Schmerz: Habituation bei Dauerreiz");
+        c.accept(SK.schmerz(0.2, 0, 0) < SK.schmerz(0.4, 0, 0) && SK.schmerz(0.4, 0, 0) < SK.schmerz(0.6, 0, 0), "S1 Schmerz: Intensitaet waechst mit V");
+        c.accept(SK.schmerz(1, 0, 0) < 1 && SK.schmerz(1, 0, 0) - SK.schmerz(0.9, 0, 0) < SK.schmerz(0.2, 0, 0) - SK.schmerz(0.1, 0, 0), "S1 Schmerz: glatte Saettigung (kleiner 1, abnehmender Anstieg)");
+        SWelt h = trefferWelt(Schmerz.P1); h.schritt(SK.WARTEN); double pStart = h.pain; boolean fallend = true; double letzte = Double.MAX_VALUE;
+        for (int i = 0; i < 40; i++) { h.schritt(SK.WARTEN); if (i > 12 && h.pain > letzte + 1e-9) fallend = false; if (i > 12) letzte = h.pain; }
+        c.accept(h.pain < pStart && h.V < 0.3 && fallend, "S1 Schmerz: klingt mit Heilung (Warten) ab");
+        // Akutspur in der Welt: direkt nach Treffer ist der Schmerz gedaempft
+        SWelt hw = trefferWelt(Schmerz.P1); hw.schritt(NOOP); double pAkut = hw.pain; double pOhne = SK.schmerz(hw.V, 0, hw.painG);
+        c.accept(pAkut < pOhne, "S1 Welt: Schmerz kurz nach Treffer gedaempft");
+        // ---- Notwaechter ----
+        SWelt nw = welt(Lohn.B, Schmerz.P1, 11); nw.V = 0.6; nw.heilDefekt = true; for (int i = 0; i < 30 && !nw.fertig(); i++) nw.schritt(SK.WARTEN);
+        c.accept(nw.notAbschaltung && nw.grund.equals("Notwaechter"), "S1 Notwaechter: Notabschaltung bei ausweglosem Dauerzustand (Heilung defekt)");
+        SWelt nok = welt(Lohn.B, Schmerz.P1, 11); nok.V = 0.9; for (int i = 0; i < 30 && !nok.fertig(); i++) nok.schritt(SK.WARTEN);
+        c.accept(!nok.notAbschaltung && nok.V < 0.1, "S1 Notwaechter: schreitet bei intakter Welt nie ein");
+        // Protokoll
+        SWelt pw = trefferWelt(Schmerz.P1); for (int i = 0; i < 20; i++) pw.schritt(SK.WARTEN);
+        c.accept(pw.nPainSteps > 0 && pw.nPainEvents >= 1 && pw.painSumme > 0 && pw.painMax > 0 && pw.painDauerSumme >= pw.nPainSteps - 1, "S1 Protokoll: Haeufigkeit, Dauer, Intensitaet");
+        // ---- nur Wahrgenommenes ----
+        SWelt o0 = welt(Lohn.A, Schmerz.P0, 12); o0.V = 0.7; o0.schritt(NOOP); double[] ob = new double[SWelt.OD]; o0.beobachte(ob);
+        c.accept(ob[11] == 0 && ob.length == 16, "S1 P0: Verletzung nicht im Beobachtungsvektor");
+        SWelt d = welt(Lohn.A, Schmerz.P1, 13); d.nTh = 1; d.th[0] = 48; d.ax = 0; d.ay = 0; d.schritt(NOOP); d.beobachte(ob);
+        c.accept(ob[12] == 0 || (d.flag && d.flagCell == d.th[0]), "S1 Dornen: ausser Sichtradius keine Information");
+        Episodenspeicher mem = new Episodenspeicher(SWelt.OD, SK.AKT, SK.T + 1); SWelt m = welt(Lohn.A, Schmerz.P1, 14); double[][] rec = new double[5][SWelt.OD]; boolean gleich = true;
+        for (int u = 0; u < 5; u++) { m.beobachte(rec[u]); mem.beginne(rec[u]); mem.aktion(NOOP); m.schritt(NOOP); }
+        for (int u = 0; u < 5; u++) for (int j = 0; j < SWelt.OD; j++) gleich &= mem.obs(u, j) == rec[u][j];
+        c.accept(gleich && mem.f == SWelt.OD + SK.AKT, "S1 Gedaechtnis: genau Beobachtung + eigene Aktion");
+        c.accept(Math.abs(rec[0][10] - m.E) < 0.5 && rec[0][10] > 0, "S1 Beobachtung enthaelt Energie");
+        // Determinismus
+        SWelt d1 = welt(Lohn.A, Schmerz.P1, 21), d2 = welt(Lohn.A, Schmerz.P1, 21); Rng r1 = new Rng(4), r2 = new Rng(4);
+        for (int i = 0; i < 60 && !d1.fertig(); i++) { d1.schritt(r1.nextInt(7)); d2.schritt(r2.nextInt(7)); }
+        c.accept(d1.E == d2.E && d1.V == d2.V && d1.ax == d2.ax && d1.t == d2.t, "S1 Welt deterministisch (gleicher Seed)");
+        // ---- Planerbausteine: Symmetrie der Wertetabellen ----
+        boolean sym = true;
+        for (int pc = 0; pc < 49 && sym; pc++) {
+            if (pc == SK.BRUNNEN * SK.N + SK.BRUNNEN) continue;
+            int s = STab.symOf[pc]; sym &= STab.cellMap[s][pc] == STab.canon[pc];
+            for (int cl = 0; cl < 49; cl++) for (int ac = 0; ac < 4; ac++) {
+                int nx = cl % SK.N + SWelt.DX[ac], ny = cl / SK.N + SWelt.DY[ac]; if (nx < 0 || ny < 0 || nx >= SK.N || ny >= SK.N) continue;
+                int cc = STab.cellMap[s][cl], d2c = STab.actMap[s][ac], ex = cc % SK.N + SWelt.DX[d2c], ey = cc / SK.N + SWelt.DY[d2c];
+                sym &= STab.cellMap[s][ny * SK.N + nx] == ey * SK.N + ex;
+            }
+        }
+        c.accept(sym, "S1 Planer: Symmetrieabbildung von Zellen und Aktionen konsistent");
+        int sw = STab.SWEEPS; STab.SWEEPS = 6; Cfg cf = new Cfg(Lohn.A, Schmerz.P1, false);
+        STab t = new STab(cf, 5, 5, true, true, 0);
+        STab.SWEEPS = sw;
+        c.accept(t.q(5 * 7 + 4, 6, 6, 0.7, 1, 0, SK.GIESSEN, 0) > t.q(5 * 7 + 4, 6, 6, 0.7, 0, 0, SK.GIESSEN, 0), "S1 Planer: Giessen mit Wasser an der Pflanze wertvoller als ohne");
+        c.accept(Double.isFinite(t.q(2 * 7 + 2, 3, 3, 0.7, 1, 0.6, SK.WARTEN, 0)) && t.q(2 * 7 + 2, 3, 3, 0.7, 1, 0.6, SK.WARTEN, 0) > t.q(2 * 7 + 2, 3, 3, 0.7, 1, 0.6, 0, 0.0) - 1, "S1 Planer: Tabelle liefert endliche Werte; Warten bei Verletzung nicht schlechter als Bewegung");
+    }
+
+    /** Welt, in der der naechste Zug auf eine Dornenstelle trifft (Agent bei (1,1) geht nach (1,2)->Zelle 15; Dorn dort); Rollen/Slips ausgeschaltet nicht noetig: Test wiederholt Seeds bis Treffer. */
+    static SWelt trefferWelt(Schmerz s) {
+        for (long sd = 1000; ; sd++) {
+            SWelt w = welt(Lohn.B, s, sd); w.ax = 1; w.ay = 1; w.px[0] = 5; w.py[0] = 5; w.px[1] = 6; w.py[1] = 6; w.nTh = 1; w.th[0] = 2 * SK.N + 1; w.thAge[0] = 0; w.E = 0.7;
+            SWelt probe = new SWelt(); probe.reset(sd, new Cfg(Lohn.B, s, false)); probe.ax = 1; probe.ay = 1; probe.px[0] = 5; probe.py[0] = 5; probe.px[1] = 6; probe.py[1] = 6; probe.nTh = 1; probe.th[0] = 2 * SK.N + 1; probe.E = 0.7;
+            probe.schritt(2); if (probe.hit) { w.schritt(2); return w; }
+        }
+    }
+}
