@@ -1,0 +1,17 @@
+Auftrag: selbst --s1-lerntor-v2
+Git-Hash: edb60bfccc8da19231132e351b9e180346b2e97e (ungespeicherte Aenderungen!)
+Kerne gesamt: 12, genutzt (GARTEN_KERNE): 11
+Start: Di.  1 Dez. 2026 08:28:59 CET
+Pruefsumme besitz/v2/kriterien.json: 75fd414e54c6064220bb9faf7459e03401d506e5f5dcefaa192e1e44cddd8d5f
+Haeppchen: 8 Netze fertig, 0 offen
+A-P0 Netz 8010: Gewinnanteil 0,213 | Abbruch Auswertung 0,783 | Trainingsschritte 6369143 | Abbruchrate je Phase [0.0, 0.0, 0.92] | 314 s
+A-P0 Netz 8011: Gewinnanteil 0,157 | Abbruch Auswertung 0,858 | Trainingsschritte 6386825 | Abbruchrate je Phase [0.0, 0.0, 0.89945] | 314 s
+A-P0 Netz 8012: Gewinnanteil 0,132 | Abbruch Auswertung 0,900 | Trainingsschritte 6385051 | Abbruchrate je Phase [0.0, 0.0, 0.92655] | 314 s
+A-P0 Netz 8013: Gewinnanteil 0,187 | Abbruch Auswertung 0,867 | Trainingsschritte 6431830 | Abbruchrate je Phase [0.0, 0.0, 0.9012] | 317 s
+B-P0 Netz 8010: Gewinnanteil 0,081 | Abbruch Auswertung 0,000 | Trainingsschritte 7200000 | Abbruchrate je Phase [0.0, 0.0, 0.0] | 351 s
+B-P0 Netz 8011: Gewinnanteil 0,040 | Abbruch Auswertung 0,000 | Trainingsschritte 7200000 | Abbruchrate je Phase [0.0, 0.0, 0.0] | 350 s
+B-P0 Netz 8012: Gewinnanteil -0,027 | Abbruch Auswertung 0,000 | Trainingsschritte 7200000 | Abbruchrate je Phase [0.0, 0.0, 0.0] | 354 s
+B-P0 Netz 8013: Gewinnanteil 0,110 | Abbruch Auswertung 0,000 | Trainingsschritte 7200000 | Abbruchrate je Phase [0.0, 0.0, 0.0] | 359 s
+Median Gewinnanteil A 0,172, B 0,061, |Differenz| 0,111 -> Lerntor v2 NICHT BESTANDEN
+Ende: Di.  1 Dez. 2026 08:35:00 CET
+FERTIG
