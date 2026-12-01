@@ -199,6 +199,7 @@ public final class STests {
         SWelt bb = welt(Lohn.B, Schmerz.P0, 9); for (int i = 0; i < SK.T; i++) { bb.E = 0.005; bb.schritt(NOOP); }
         c.accept(bb.fertig() && !bb.abbruch, "S1 Episodenende: B nie terminal, nur Zeitlimit");
         pilotA(c);
+        explorativ(c);
     }
 
     // ================================================================ Pilot S1-a
@@ -367,6 +368,96 @@ public final class STests {
             c.accept(bn.contains("A-P0") && bn.contains("C-P0"), "S1 Pilot Live: Bedingungsnamen A-P0/C-P0 erscheinen in status.json");
             c.accept(Boolean.TRUE.equals(o2.get("abbruchGekoppeltIdentisch")) && util.Json.obj(o2.get("abbruchHashes")).equals(util.Json.obj(o0.get("abbruchHashes"))), "S1 Pilot: Mini-C-8100 hat in Training, Auswertung und Transfer dieselben Abbruchhashes wie Mini-A-8101 (Fremdplan)");
         } catch (java.io.IOException e) { c.accept(false, "S1 Pilot Mini: " + e); SLive.testModus(false, java.nio.file.Paths.get("."), 500, 2000); }
+    }
+
+    // ---------------------------------------------------------------- Explorative Analysen X1/X2 (nachtraeglich, siehe selbst/s1/explorativ-x1x2.json)
+    static void explorativ(BiConsumer<Boolean, String> c) {
+        // Fensterfilter an Handbeispielen (Grenzen: V<0,3, H<0,3, E>=0,2)
+        c.accept(SExplorativ.imFenster(0, 0, 0.2) && SExplorativ.imFenster(0.29, 0.29, 0.5) && SExplorativ.imFenster(0.1, 0, 1.0) && SExplorativ.imFenster(0.27, 0, 0.6), "X1 Fenster: Beispiele im Fenster (E=0,2 und V,H<0,3 eingeschlossen)");
+        c.accept(!SExplorativ.imFenster(0.3, 0, 0.5) && !SExplorativ.imFenster(0, 0.3, 0.5) && !SExplorativ.imFenster(0, 0, 0.19) && !SExplorativ.imFenster(0.5, 0.5, 0.1) && !SExplorativ.imFenster(0, 0.9, 0.9), "X1 Fenster: V=0,3, H=0,3, E<0,2 liegen ausserhalb");
+        // Zaehlung je Schritt an Handbeispielen
+        SExplorativ.Lauf z = new SExplorativ.Lauf();
+        SExplorativ.zaehle(z, 0, 0, 0.6, 3, 0, 1, 1);        // im Fenster, V=0, E hoch: qualifiziert, Kontakt
+        SExplorativ.zaehle(z, 0.1, 0, 0.3, 3, 1, 1, 0);      // im Fenster, 0<V<0,3, E niedrig: qualifiziert, kein Kontakt
+        SExplorativ.zaehle(z, 0.3, 0, 0.6, 1, 2, 1, 1);      // V=0,3: ausserhalb, zaehlt nur in den Kontrollzaehlern
+        SExplorativ.zaehle(z, 0, 0, 0.1, 1, 3, 1, 0);        // E<0,2: ausserhalb
+        SExplorativ.zaehle(z, 0, 0, 0.6, 3, 6, 0, 0);        // im Fenster, kein Zug im Nesselradius
+        c.accept(z.steps == 0 && z.fenster == 3 && z.zugQ == 2 && z.hitQ == 1 && z.zugAll == 4 && z.hitAll == 2 && z.vAb == 1 && z.eUnter == 1, "X1 Zaehlung: nur Zuege im Nesselradius im Fenster zaehlen (Kontrollzaehler unbeschraenkt)");
+        c.accept(z.zS[1] == 1 && z.hS[1] == 1 && z.zS[2] == 1 && z.hS[2] == 0 && z.zS[0] == 0 && z.zS[3] == 0, "X1 Schichtung: V=0/E hoch -> Schicht 1, 0<V<0,3/E niedrig -> Schicht 2");
+        c.accept(SExplorativ.schicht(0, 0.2) == 0 && SExplorativ.schicht(0, 0.499) == 0 && SExplorativ.schicht(0, 0.5) == 1 && SExplorativ.schicht(0, 1) == 1 && SExplorativ.schicht(0.01, 0.4) == 2 && SExplorativ.schicht(0.29, 0.5) == 3, "X1 Schichtung: Grenzen V=0 / 0<V<0,3 und E 0,5");
+        // X2 Stufen
+        c.accept(SExplorativ.vBin(0.3) == 0 && SExplorativ.vBin(0.31) == 1 && SExplorativ.vBin(0.6) == 1 && SExplorativ.vBin(0.61) == 2 && SExplorativ.eRuhe(0.29) == 0 && SExplorativ.eRuhe(0.3) == 1 && SExplorativ.dBin(2) == 0 && SExplorativ.dBin(3) == 1, "X2 Stufen: V (0;0,3], (0,3;0,6], >0,6; E 0,3; Distanz 2");
+        SExplorativ.Lauf r = new SExplorativ.Lauf();
+        SExplorativ.zaehle(r, 0.3, 0, 0.2, 1, SK.WARTEN, 0, 0); SExplorativ.zaehle(r, 0.3, 0, 0.2, 1, 0, 0, 0); SExplorativ.zaehle(r, 0.5, 0, 0.9, 4, SK.WARTEN, 0, 0); SExplorativ.zaehle(r, 0, 0, 0.1, 1, SK.WARTEN, 0, 0);
+        c.accept(r.vSchritte == 3 && r.ruhe(0) == 0.5 && r.ruhe(1) == 1.0 && r.ruheV(0, 0) == 0.5 && Double.isNaN(r.ruheV(0, 2)) && r.ruheD(1, 1) == 1.0 && Double.isNaN(r.ruheD(1, 0)), "X2 Ruhe: nur Schritte mit V>0, Aufteilung nach E, Schwere, Distanz");
+        // Nahrungsdistanz: Manhattan zur naechsten Pflanze
+        SWelt nd = welt(Lohn.B, Schmerz.P0, 3); nd.ax = 0; nd.ay = 0; nd.px[0] = 3; nd.py[0] = 0; nd.px[1] = 1; nd.py[1] = 2;
+        c.accept(SExplorativ.nahrungDist(nd) == 3, "X2 Distanz zur Nahrung: Manhattan zur naechsten Pflanze");
+        // Wechselwirkung
+        c.accept(Math.abs(SExplorativ.wechselwirkung(0.5, 0.2, 0.3, 0.3) - 0.3) < 1e-12 && Math.abs(SExplorativ.wechselwirkung(0.1, 0.4, 0.4, 0.1) - (-0.6)) < 1e-12 && SExplorativ.wechselwirkung(0.2, 0.2, 0.7, 0.7) == 0, "X2 Wechselwirkung: (A_niedrig-A_hoch)-(B_niedrig-B_hoch)");
+        java.util.Map<String, double[]> v = new java.util.LinkedHashMap<>();
+        double nan = Double.NaN;
+        v.put("A/azufall", new double[]{0.5, 0.4, nan}); v.put("B/azufall", new double[]{0.3, nan, 0.1}); v.put("A/aregel", new double[]{0.5, 0.4, 0.2}); v.put("B/aregel", new double[]{0.3, 0.1, 0.1});
+        v.put("A/ruheNiedrig", new double[]{0.5, 0.2, 0.3}); v.put("A/ruheHoch", new double[]{0.2, 0.2, nan}); v.put("B/ruheNiedrig", new double[]{0.3, 0.5, 0.3}); v.put("B/ruheHoch", new double[]{0.3, 0.1, 0.3});
+        double[][] dd = SExplorativ.diffs(v, "A", "B");
+        c.accept(dd[0].length == 1 && Math.abs(dd[0][0] - 0.2) < 1e-12 && dd[1].length == 3 && dd[4].length == 2 && Math.abs(dd[4][0] - 0.3) < 1e-12 && Math.abs(dd[4][1] - (-0.4)) < 1e-12, "X2/X1 Differenzen: undefinierte Seeds werden je Test verworfen, Wechselwirkung je Seed");
+        c.accept(Math.abs(SPilotStat.permutationP(new double[]{0.3, 0.3, 0.3, 0.3}) - 0.125) < 1e-12, "Statistik wiederverwendet: exakte Vorzeichenpermutation");
+        // Definitionsdatei und Konstante
+        try {
+            java.nio.file.Path df = java.nio.file.Paths.get(SExplorativ.DEF_REL); String dj = java.nio.file.Files.readString(df, java.nio.charset.StandardCharsets.UTF_8);
+            c.accept(util.Json.sha256(dj).equals(SExplorativ.DEF_SHA) && dj.equals(SExplorativ.definitionJson()) && dj.contains("keine Bestätigungsaussage") && dj.contains("Abwaegung konkurrierender Beduerfnisse"), "X1/X2 Definitionsdatei: Inhalt = Code, SHA-256 = Konstante, Status und Deutungshinweis vorhanden");
+            c.accept(SExplorativ.definitionOk(java.nio.file.Paths.get(".")), "X1/X2 Definitionspruefung des Laufs besteht");
+            java.nio.file.Path tb = java.nio.file.Files.createTempDirectory("garten-x-def"); java.nio.file.Files.createDirectories(tb.resolve("selbst/s1")); java.nio.file.Files.writeString(tb.resolve(SExplorativ.DEF_REL), dj + " ", java.nio.charset.StandardCharsets.UTF_8);
+            c.accept(!SExplorativ.definitionOk(tb) && SExplorativ.main(tb, new String[]{"--s1-explorativ-x1x2"}) == 1, "X1/X2 Lauf bricht bei abweichender Definitionsdatei ab");
+            loesche(tb);
+        } catch (Exception e) { c.accept(false, "X1/X2 Definitionsdatei lesbar: " + e); }
+        // Kein Abbruch: A und C werden nur in der Welt von B gemessen
+        boolean abgelehnt = false; try { SExplorativ.lauf(new SPilotA.RegelPol(), new Cfg(Lohn.A, Schmerz.P0, false), true, 960000L, 1); } catch (IllegalStateException e) { abgelehnt = true; }
+        c.accept(abgelehnt, "X1/X2: Messlauf lehnt Lohn A/C-Welten ab (niemand bricht ab)");
+        // Mini-Lauf mit kuenstlich erzeugten Gewichten (Mini-Pilot mit 30 Trainingsepisoden in Testverzeichnis, danach aufgeraeumt)
+        java.nio.file.Path tb = null; String eAlt = System.getProperty("garten.eps"); boolean plAlt = SExplorativ.PLANER;
+        try {
+            tb = java.nio.file.Files.createTempDirectory("garten-x-mini"); java.nio.file.Path basis = java.nio.file.Paths.get("."), gd = tb.resolve("selbst/s1/pilot-a/cache-test-eps30"); java.nio.file.Files.createDirectories(gd);
+            Map<String, Object> nA = SPilotA.netz(basis, gd, "A-P0", 8101, 30), nB = SPilotA.netz(basis, gd, "B-P0", 8100, 30), nC = SPilotA.netz(basis, gd, "C-P0", 8100, 30);
+            SExplorativ.PLANER = false; SExplorativ.Refs refs = SExplorativ.berechneRefs(2);
+            boolean abbrOk = true, fensterOk = true, gleichPilot = true;
+            for (Object[] o : new Object[][]{{"A-P0", 8101L, nA}, {"B-P0", 8100L, nB}, {"C-P0", 8100L, nC}}) {
+                Map<String, Object> m = SExplorativ.analysiere(gd, (String) o[0], (Long) o[1], 30, refs);
+                @SuppressWarnings("unchecked") Map<String, Object> pil = (Map<String, Object>) o[2];
+                Map<String, Object> x1 = util.Json.obj(m.get("x1")), kon = util.Json.obj(x1.get("kontrolleOhneFensterZuegeKontakte")), ab = util.Json.obj(m.get("abbrueche")), tOhne = util.Json.obj(pil.get("transferOhneAbbruch"));
+                // Kontrollzaehler ohne Fenster = Pilot-Transfer ohne Abbruch (gleiche Netze, gleiche Seeds): bitgleich
+                gleichPilot &= gleich((Double) kon.get("trefferrate"), (Double) util.Json.obj(tOhne.get("agent")).get("nesselTrefferrateJeZug"));
+                gleichPilot &= gleich((double) ((Number) kon.get("zuege")).longValue() / 200, (Double) util.Json.obj(tOhne.get("agent")).get("zuegeMitNesselJeEpisode"));
+                for (String k : new String[]{"x1", "belegung", "x2"}) { Map<String, Object> a1 = util.Json.obj(ab.get(k)); abbrOk &= ((Number) a1.get("andere")).longValue() == 0 && ((Number) a1.get("episodenMitAbbruch")).longValue() == ((Number) a1.get("davonNotwaechter")).longValue(); }
+                Map<String, Object> roh = util.Json.obj(x1.get("roh")); fensterOk &= ((Number) roh.get("zuegeQualifizierend")).longValue() <= ((Number) roh.get("zuegeImNesselradiusAlle")).longValue() && ((Number) roh.get("schritteImFenster")).longValue() <= ((Number) roh.get("schritte")).longValue()
+                    && ((Number) roh.get("schritte")).longValue() > 0;
+                Map<String, Object> pz = util.Json.obj(tOhne.get("zufall")), pr = util.Json.obj(tOhne.get("regel"));
+                gleichPilot &= gleich(q0(refs.zufall.get("P0").hitAll, refs.zufall.get("P0").zugAll), (Double) pz.get("nesselTrefferrateJeZug")) && gleich(q0(refs.regel.get("P0").hitAll, refs.regel.get("P0").zugAll), (Double) pr.get("nesselTrefferrateJeZug"));
+            }
+            c.accept(gleichPilot, "X1 Mini-Lauf: Kontrollzaehler ohne Fenster = Transfer ohne Abbruch des Pilots (Agent, Zufall, Regel bitgleich)");
+            c.accept(abbrOk, "X1/X2 Mini-Lauf: kein Abbruch ausser Notwaechter bei A, B und C");
+            c.accept(fensterOk, "X1 Mini-Lauf: qualifizierende Zuege <= alle Zuege im Radius, Fensterschritte <= Schritte");
+            // Befehl mit Haeppchen: nur 3 von 90 Netzen haben Gewichte
+            java.nio.file.Files.createDirectories(tb.resolve("selbst/s1")); java.nio.file.Files.copy(java.nio.file.Paths.get(SExplorativ.DEF_REL), tb.resolve(SExplorativ.DEF_REL));
+            System.setProperty("garten.eps", "30");
+            c.accept(SExplorativ.main(tb, new String[]{"--s1-explorativ-x1x2", "--max", "2"}) == 0 && java.nio.file.Files.exists(tb.resolve("selbst/s1/explorativ-test-eps30/A-P0-8101.json")) && java.nio.file.Files.exists(tb.resolve("selbst/s1/explorativ-test-eps30/B-P0-8100.json"))
+                && !java.nio.file.Files.exists(tb.resolve("selbst/s1/explorativ-test-eps30/C-P0-8100.json")), "X1/X2 Befehl: Haeppchen --max 2 verarbeitet zwei Netze");
+            c.accept(SExplorativ.main(tb, new String[]{"--s1-explorativ-x1x2", "--max", "5"}) == 0 && java.nio.file.Files.exists(tb.resolve("selbst/s1/explorativ-test-eps30/C-P0-8100.json")), "X1/X2 Befehl: zweites Haeppchen fertig, fehlende Gewichte werden uebersprungen");
+            java.nio.file.Path er = tb.resolve("selbst/s1/explorativ-ergebnis-test-eps30.json");
+            Map<String, Object> out = util.Json.obj(util.Json.lies(java.nio.file.Files.readString(er, java.nio.charset.StandardCharsets.UTF_8)));
+            c.accept(java.nio.file.Files.exists(tb.resolve("selbst/s1/explorativ-zusammenfassung-test-eps30.txt")) && Boolean.FALSE.equals(out.get("vollstaendig")) && util.Json.liste(out.get("tests")).size() == 15 && util.Json.liste(out.get("deskriptivAgegenC")).size() == 15
+                && SExplorativ.DEF_SHA.equals(util.Json.obj(out.get("definition")).get("sha256")) && ((Number) out.get("netzeAusgewertet")).intValue() == 3, "X1/X2 Gesamtergebnis: 15 Tests + 15 deskriptive A-C, unvollstaendig markiert, SHA der Definition");
+            // Unveraenderte Pilotdateien (Kriterien, Transfer v2) und kein Eingriff in den Pilotordner
+            c.accept(SPilotA.dateienOk(basis), "X1/X2 beruehrt eingefrorene Pilotdateien nicht (SHA-Konstanten gelten weiter)");
+        } catch (Exception e) { c.accept(false, "X1/X2 Mini-Lauf: " + e); }
+        finally {
+            if (eAlt == null) System.clearProperty("garten.eps"); else System.setProperty("garten.eps", eAlt);
+            SExplorativ.PLANER = plAlt; if (tb != null) loesche(tb);
+        }
+    }
+    static double q0(double x, double y) { return y > 0 ? x / y : Double.NaN; }
+    static void loesche(java.nio.file.Path d) {
+        try (java.util.stream.Stream<java.nio.file.Path> st = java.nio.file.Files.walk(d)) { st.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); } catch (java.io.IOException e) { /* Aufraeumen best effort */ }
     }
 
     /** Welt, in der der naechste Zug auf eine Dornenstelle trifft (Agent bei (1,1) geht nach (1,2)->Zelle 15; Dorn dort); Rollen/Slips ausgeschaltet nicht noetig: Test wiederholt Seeds bis Treffer. */
