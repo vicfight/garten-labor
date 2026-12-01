@@ -10,6 +10,7 @@ NCPU=$(sysctl -n hw.ncpu); KERNE=$((NCPU > 1 ? NCPU - 1 : 1)); export GARTEN_KER
 export GARTEN_LIVE=1
 export GARTEN_START=$(date -u +%Y-%m-%dT%H:%M:%SZ) GARTEN_AUFTRAG="$CMD"
 mkdir -p mac/live; rm -f mac/live/status.json
+mkdir -p selbst/s1/pilot-a/cache; [ -e mac/live/ergebnisse ] || ln -s ../../selbst/s1/pilot-a/cache mac/live/ergebnisse
 LIVE_PID=""
 if command -v python3 >/dev/null 2>&1; then
   LIVE_PORT=""

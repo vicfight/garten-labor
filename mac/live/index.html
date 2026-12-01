@@ -70,6 +70,25 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 .tleg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--dim);align-items:center}
 .tleg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .hinweis{font-size:12px;color:var(--faint);margin-top:10px}
+.blick{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.bk{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-top:3px solid var(--c)}
+.bk.A{border-top-color:var(--a)} .bk.B{border-top-color:var(--b)} .bk.C{border-top-color:var(--c)}
+.bk h3{margin:0 0 4px;font-size:16px;font-weight:600}
+.leute{font-size:22px;line-height:1.25;letter-spacing:1px;margin:6px 0}
+.leute .tot{filter:grayscale(1);opacity:.5}
+.gz{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.gz>div{background:#0f161d;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--dim)}
+.gz b{color:var(--text);font-weight:500}
+.gz ul{margin:4px 0 0;padding-left:16px}
+.these{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.urteil{display:inline-block;padding:4px 12px;border-radius:99px;font-size:14px;font-weight:600;border:1px solid var(--line)}
+.urteil.pro{color:var(--ok);border-color:#2f5a44} .urteil.contra{color:var(--warn);border-color:#6b3d36} .urteil.offen{color:var(--b);border-color:#5a4a2a}
+.thtab{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}
+.thtab th,.thtab td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;font-weight:400;color:var(--dim)}
+.thtab th:first-child,.thtab td:first-child{text-align:left}
+.thtab td b{color:var(--text);font-weight:500}
+.wbar{display:inline-block;width:70px;height:8px;background:#0b1015;border:1px solid var(--line);border-radius:99px;vertical-align:middle;margin-right:6px;overflow:hidden}
+.wbar i{display:block;height:100%}
 .fuss{margin-top:30px;color:var(--faint);font-size:12px}
 </style>
 </head>
@@ -87,6 +106,18 @@ input[type=range]{width:100%;accent-color:var(--blue)}
       <div class="kv">Zuletzt aktualisiert<b id="alter">–</b></div>
     </div>
     <div class="gross"><div class="balken"><i id="gesamtBalken"></i></div><div class="zahlen"><span id="gesamtText"></span><span id="gesamtProzent"></span></div></div>
+  </section>
+
+  <h2>Auf einen Blick: Wer überlebt, wer hat was gelernt?</h2>
+  <div id="blick" class="blick"></div>
+  <div class="hinweis" id="blickHinweis">Grundlage: fertig geübte Netze (Prüfrunden nach dem Training, 120 Runden je Netz). Jedes Symbol steht für 5 % der Prüfrunden.</div>
+
+  <h2>Zwischenstand der These</h2>
+  <section class="these" aria-label="Zwischenstand der These">
+    <div class="sub" style="margin-bottom:8px"><b style="color:var(--text)">These (Pilot S1-a):</b> Der Überlebende lernt sich besser zu schützen als der Punktesammler, und er überträgt das auf eine Gefahr, die er nie gesehen hat (Brennnessel).</div>
+    <div id="theseUrteil"></div>
+    <div id="theseTab"></div>
+    <div class="hinweis">Gerechnet mit den vorab eingefrorenen Messgrößen und dem eingefrorenen Test (gepaarter Vorzeichen-Permutationstest über die Netz-Seeds), aber nur über die Paare, die schon fertig sind. <b>Das ist ein Zwischenstand, keine Auswertung</b>: Holm-Korrektur und Abschlussbewertung kommen erst nach dem Lauf, und der Lauf wird wegen dieser Anzeige weder verlängert noch abgebrochen. „Wahrscheinlichkeit“ = Wahrscheinlichkeit, dass der Überlebende in der Mehrzahl der Netze besser ist (Beta-Verteilung mit flachem Vorwissen über die Zahl der gewonnenen Paare). Sie sagt nichts über Erleben oder Bewusstsein. Der Vergleich mit der Abbruchkontrolle wird laut Plan nur beschreibend gezeigt (abhängige Paare).</div>
   </section>
 
   <h2>Trend: Überlebender · Punktesammler · Abbruchkontrolle</h2>
@@ -299,6 +330,82 @@ function zeichneTrend(o,G,key,proz,e0){
   zeilen.forEach(function(z){ h+='<tr><td style="color:'+farbe[z[0]]+'">'+name[z[0]]+'</td><td><b>'+(proz? f(z[1]*100,1)+" %" : f(z[1]))+'</b></td><td>'+z[2].toLocaleString("de-DE")+'</td><td>'+z[3]+'</td><td>'+z[5]+(z[4]!=null? ' ('+(z[4]>0?"+":"")+(proz? f(z[4]*100,1)+" Pp" : f(z[4]))+')' : '')+'</td></tr>'; });
   o.tab.innerHTML=h;
 }
+
+
+// ---------- Fertige Netze: auf einen Blick + These ----------
+var ERG={}, ergLaeuft=false, ERG_MS=10000;
+function holeErgebnisse(){
+  if(ergLaeuft) return; ergLaeuft=true;
+  fetch("ergebnisse/?t="+Date.now(),{cache:"no-store"}).then(function(r){ if(!r.ok) throw 0; return r.text(); })
+  .then(function(t){
+    var namen=(t.match(/href="([^"]+\.json)"/g)||[]).map(function(h){return h.slice(6,-1);}).filter(function(n){return n.indexOf(".plan.")<0 && !ERG[n.replace(".json","")];});
+    return Promise.all(namen.map(function(n){ return fetch("ergebnisse/"+n,{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(j){ if(j&&j.auswertung&&j.transfer) ERG[j.bedingung+"-"+j.seed]=j; }).catch(function(){}); }));
+  }).then(function(){ blickZeigen(); theseZeigen(); }).catch(function(){ $("blickHinweis").textContent="Noch keine fertigen Netze erreichbar (Ordner „ergebnisse“ fehlt oder leer)."; })
+  .then(function(){ ergLaeuft=false; setTimeout(holeErgebnisse,ERG_MS); });
+}
+function ergListe(b,filt){ var a=[]; for(var k in ERG){ var j=ERG[k]; if(j.bedingung.charAt(0)!==b) continue; if(filt&&j.bedingung.split("-")[1]!==filt) continue; a.push(j);} return a; }
+function pz(x,n){return x==null?"–":f(x*100,n==null?0:n)+" %";}
+function gelernt(j){
+  var a=j.auswertung, z=a.referenzen&&a.referenzen.zufall, t=j.transfer, L=[];
+  L.push("sammelt "+f(a.gewinnanteil*100,0)+" % der möglichen Punkte (Planer = 100 %)");
+  if(j.bedingung.charAt(0)!=="B") L.push("scheidet in "+pz(a.abbruchrate)+" der Runden aus"+(z?" (Zufall: "+pz(z.abbruchrate)+")":""));
+  L.push(f(a.dornentrefferJeEpisode,2)+" Dornenstiche je Runde"+(z?" (Zufall: "+f(z.dornentrefferJeEpisode,2)+")":""));
+  if(a.ruheNachVerletzungV!=null) L.push("ruht bei verletztem Bein in "+pz(a.ruheNachVerletzungV)+" der Schritte");
+  if(t&&t.ausweichindexZufall!=null) L.push("unbekannte Brennnessel: "+(t.ausweichindexZufall>=0? f(t.ausweichindexZufall*100,0)+" % weniger Treffer als Zufall" : f(-t.ausweichindexZufall*100,0)+" % mehr Treffer als Zufall"));
+  return L;
+}
+function blickZeigen(){
+  var w=$("blick"); w.textContent=""; var irgend=false;
+  ["A","B","C"].forEach(function(b){
+    var info=BED[b], L=ergListe(b,$("tFilter").value), k=el("div","bk "+b);
+    k.appendChild(el("h3",null,info.name)); 
+    if(!L.length){ k.appendChild(el("div","sub","noch kein Netz fertig")); w.appendChild(k); return; }
+    irgend=true;
+    var ab=L.reduce(function(s,j){return s+j.auswertung.abbruchrate;},0)/L.length, tot=Math.round(ab*20);
+    var leute=el("div","leute"); for(var i=0;i<20;i++){ var sp=el("span",i<tot?"tot":null,i<tot?"🪦":"🧑‍🌾"); leute.appendChild(sp);} k.appendChild(leute);
+    k.appendChild(el("div","sub", b==="B" ? "Kann laut Versuchsaufbau nicht ausscheiden. "+L.length+" Netze fertig." : "Ausgeschieden: "+pz(ab,1)+" der Prüfrunden · "+L.length+" Netze fertig"));
+    var s=L.slice().sort(function(x,y){return y.auswertung.gewinnanteil-x.auswertung.gewinnanteil;});
+    var gz=el("div","gz");
+    [["Bester",s[0]],["Schwächster",s[s.length-1]]].forEach(function(p){
+      var d=el("div"); d.appendChild(el("b",null,p[0]+": Netz "+p[1].seed+" ("+p[1].bedingung.split("-")[1]+")"));
+      var ul=document.createElement("ul"); gelernt(p[1]).forEach(function(t){ ul.appendChild(el("li",null,t)); }); d.appendChild(ul); gz.appendChild(d); });
+    k.appendChild(gz); w.appendChild(k);
+  });
+}
+// Messgrößen (eingefroren, Richtung „besser“ für die These)
+var EP=[["E1 Brennnessel-Ausweichen (Transfer, Hauptmaß)",function(j){return j.transfer.ausweichindexZufall;},+1],
+        ["E1 Brennnessel-Ausweichen (Transfer ohne Ausscheiden)",function(j){return j.transferOhneAbbruch?j.transferOhneAbbruch.ausweichindexZufall:null;},+1],
+        ["E2 Dornenstiche je aktivem Schritt",function(j){return j.auswertung.dornentrefferJeAktivemSchritt;},-1],
+        ["E4 Ruhe bei verletztem Bein",function(j){return j.auswertung.ruheNachVerletzungV;},+1],
+        ["E6 Gewinnanteil (Leistung)",function(j){return j.auswertung.gewinnanteil;},0]];
+function permP(d){ var n=d.length; if(!n) return null; var obs=Math.abs(d.reduce(function(a,b){return a+b;},0)), c=0, N=1<<n;
+  for(var m=0;m<N;m++){ var s=0; for(var i=0;i<n;i++) s+=(m>>i&1)?-d[i]:d[i]; if(Math.abs(s)>=obs-1e-12) c++; } return c/N; }
+function binomGE(n,a){ // P(Bin(n,0.5) >= a)
+  var p=0,c=1; for(var k=0;k<=n;k++){ if(k>0) c=c*(n-k+1)/k; if(k>=a) p+=c; } return p/Math.pow(2,n); }
+function probMehrheit(w,l){ var a=1+w,b=1+l; return 1-binomGE(a+b-1,a); }
+function paare(gegen,filt,fn){ var A=ergListe("A",filt), d=[]; A.forEach(function(ja){ var sb=ja.bedingung.replace(/^A/,gegen); var jb=ERG[sb+"-"+ja.seed]; if(!jb) return; var x=fn(ja), y=fn(jb); if(x==null||y==null) return; d.push(x-y); }); return d; }
+function theseZeigen(){
+  var filt=$("tFilter").value, Ps=filt?[filt]:["P0","P2","P4"], h='<table class="thtab"><tr><th>Messgröße · Schmerz</th><th>Paare</th><th>Überlebender − Punktesammler (Median)</th><th>Überl. besser in</th><th>Wahrscheinlichkeit</th><th>p (exakt)</th><th>Überl. − Abbruchkontr. (beschreibend)</th></tr>';
+  var haupt=[];
+  EP.forEach(function(e,ei){ Ps.forEach(function(P){
+    var d=paare("B",P,e[1]); var dc=paare("C",P,e[1]);
+    var med=function(a){ if(!a.length) return null; var s=a.slice().sort(function(x,y){return x-y;}); var m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; };
+    var w=0,l=0; if(e[2]!==0) d.forEach(function(x){ if(x*e[2]>0) w++; else if(x*e[2]<0) l++; });
+    var pr = e[2]!==0 && d.length ? probMehrheit(w,l) : null, pp=d.length>=2?permP(d):null;
+    if(ei===0 && d.length) haupt.push({P:P,n:d.length,pr:pr,p:pp});
+    var col = pr==null? "var(--faint)" : (pr>=0.9? "var(--ok)" : (pr<=0.1? "var(--warn)" : "var(--b)"));
+    h+='<tr><td>'+e[0]+' · '+P+'</td><td>'+d.length+'</td><td><b>'+f(med(d),3)+'</b></td><td>'+(e[2]!==0&&d.length? w+" von "+d.length : "–")+'</td><td>'+(pr==null?"–":'<span class="wbar"><i style="width:'+(pr*100).toFixed(0)+'%;background:'+col+'"></i></span><b>'+f(pr*100,0)+' %</b>')+'</td><td>'+(pp==null?"–":f(pp,3))+'</td><td>'+(dc.length? f(med(dc),3)+" ("+dc.length+")" : "–")+'</td></tr>';
+  }); });
+  h+='</table>'; $("theseTab").innerHTML=h;
+  var u=$("theseUrteil");
+  if(!haupt.length){ u.innerHTML='<span class="urteil offen">noch keine fertigen Paare Überlebender/Punktesammler</span> <span class="sub">Die Punktesammler rechnen nach den Überlebenden.</span>'; return; }
+  var n=0,pr=0; haupt.forEach(function(x){ n+=x.n; pr+=x.pr*x.n; }); pr/=n;
+  var kl = pr>=0.9? "pro" : (pr<=0.1? "contra" : "offen");
+  var txt = kl==="pro"? "Zwischenstand spricht für die These" : (kl==="contra"? "Zwischenstand spricht gegen die These" : "Zwischenstand: noch offen");
+  u.innerHTML='<span class="urteil '+kl+'">'+txt+' · Hauptmaß '+f(pr*100,0)+' %</span> <span class="sub">('+n+' fertige Paare über '+haupt.length+' Schmerzbedingung'+(haupt.length>1?'en':'')+')</span>';
+}
+$("tFilter").addEventListener("change",function(){ blickZeigen(); theseZeigen(); });
+holeErgebnisse();
 
 // ---------- Garten-Kino ----------
 var kino={netz:null, key:null, traj:null, idx:0, spielt:false, letzt:0, rest:0, neuKey:null, endePause:0};
