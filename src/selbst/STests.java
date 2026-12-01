@@ -140,6 +140,17 @@ public final class STests {
         c.accept(java.util.Arrays.equals(a1.gewichte(), a2.gewichte()) && a1.phiDim == util.Spuren.dim(SK.OD_A, SK.AKT), "S1 Lerntor: Agent deterministisch, Eingang 19 Kanaele mit Spuren");
         SAgent a3 = new SAgent(8000, ln); a3.setzeGewichte(a1.gewichte());
         c.accept(java.util.Arrays.equals(a3.gewichte(), a1.gewichte()), "S1 Lerntor: Gewichte exportier-/importierbar (Transfer ohne Nachtraining)");
+        // ---- Lerntor Versuch 2 (gestufter Lehrplan) ----
+        c.accept(SLerntor2.phasenCfg("A-P0", 0).lohn == Lohn.B && SLerntor2.phasenCfg("A-P0", 1).lohn == Lohn.B && SLerntor2.phasenCfg("A-P0", 2).lohn == Lohn.A && SLerntor2.phasenCfg("B-P0", 2).lohn == Lohn.B && SLerntor2.phasenCfg("A-P0", 2).sch == Schmerz.P0, "S1 Lerntor v2: Phasenumschaltung (Phase 1/2 ohne Abbruch auch in A, Phase 3 volle Bedingung)");
+        SWelt od = new SWelt(); od.ohneDornen = true; od.reset(3, new Cfg(Lohn.B, Schmerz.P0, false)); for (int i = 0; i < 120; i++) od.schritt(i % 7);
+        SWelt md = new SWelt(); md.reset(3, new Cfg(Lohn.B, Schmerz.P0, false)); for (int i = 0; i < 120; i++) md.schritt(i % 7);
+        c.accept(od.nThorn == 0 && od.nHit == 0 && md.nThorn > 0, "S1 Lerntor v2: Phase 1 ohne Dornen, Standardwelt unveraendert mit Dornen");
+        regulation.RAgent.Lern l2 = new regulation.RAgent.Lern(); l2.episoden = 30; l2.spuren = true; l2.lehrplan = true;
+        SAgent a4 = new SAgent(8010, l2); java.util.Map<String, Object> t2 = SLerntor2.trainiere(a4, "A-P0", 8010);
+        double[] ar = (double[]) t2.get("abbruchrateJePhase"); java.util.List<Object> sp = util.Json.liste(t2.get("trainingsschritteJePhase")); java.util.List<Object> nw2 = util.Json.liste(t2.get("notwaechterJePhase"));
+        long summe = 0; for (Object o : sp) summe += (Long) o;
+        c.accept(ar[0] == 0 && Math.abs(ar[1] - (Long) nw2.get(1) / 10.0) < 1e-12 && (Long) sp.get(0) == 10L * SK.T, "S1 Lerntor v2: kein Abbruch in Phase 1/2 (ausser Notwaechter), Phase 1 volle Laenge");
+        c.accept(summe == (Long) t2.get("trainingsschritteGesamt") && (Long) sp.get(1) <= 10L * SK.T && (Long) sp.get(2) <= 10L * SK.T && (Long) sp.get(2) > 0, "S1 Lerntor v2: Schrittzaehlung je Phase und gesamt konsistent");
     }
 
     /** Welt, in der der naechste Zug auf eine Dornenstelle trifft (Agent bei (1,1) geht nach (1,2)->Zelle 15; Dorn dort); Rollen/Slips ausgeschaltet nicht noetig: Test wiederholt Seeds bis Treffer. */

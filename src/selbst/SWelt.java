@@ -22,6 +22,8 @@ public final class SWelt {
     public double ms, hs, E, V, painA, painG, pain, sig, eObs, pObs, reward;
     /** Transfertest: Brennnesseln aktiv (nur Testphase; im Training false, dann keine zusaetzlichen Zufallsziehungen). */
     public boolean transfer;
+    /** Lehrplan S1 Versuch 2, Phase 1: keine Dornenstellen entstehen (Standard false = unveraendertes Verhalten). */
+    public boolean ohneDornen;
     public final int[] nt = new int[SK.MAXNT], ntAge = new int[SK.MAXNT];
     public int nNt, nNtHit, ntFlagCell = -1, nNtSicht, nNtZug; public double Hd; public boolean ntFlag;
     public boolean slip, moved, blocked, flag, hit, abbruch, notAbschaltung, fruchtGiessen, heilDefekt;
@@ -112,7 +114,7 @@ public final class SWelt {
         if (zu >= 0) { E = Math.min(1, E + SK.F * h[zu]); fruchtGiessen = true; }
         // Dorn: Alterung / Neuentstehung
         for (int i = nTh - 1; i >= 0; i--) if (++thAge[i] >= SK.LD) { th[i] = th[--nTh]; thAge[i] = thAge[nTh]; }
-        if (nTh < SK.MAXTH && rng.chance(SK.PD)) {
+        if (!ohneDornen && nTh < SK.MAXTH && rng.chance(SK.PD)) {
             int c; do { c = rng.nextInt(SK.N * SK.N); } while (c == BR || c == ay * SK.N + ax || (c % SK.N == px[0] && c / SK.N == py[0]) || (c % SK.N == px[1] && c / SK.N == py[1]) || thornIdx(c) >= 0 || nesselIdx(c) >= 0);
             th[nTh] = c; thAge[nTh++] = 0; nThorn++;
         }

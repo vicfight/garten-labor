@@ -2,7 +2,7 @@ package selbst;
 
 import java.nio.file.Path;
 
-/** Befehle: run.sh selbst --s1-machbarkeit | --s1-planer | --s1-lerntor [--max N] | --s1-transfer-definition | --s1-transfer */
+/** Befehle: run.sh selbst --s1-machbarkeit | --s1-planer | --s1-lerntor [--max N] | --s1-lerntor-v2 [--max N] | --s1-transfer-definition | --s1-transfer */
 public final class SMain {
     private SMain() {}
 
@@ -10,9 +10,10 @@ public final class SMain {
         for (String s : a) if (s.equals("--s1-machbarkeit")) return SMachbar.main(basis);
         for (String s : a) if (s.equals("--s1-planer")) return SPlanerVergleich.main(basis);
         for (String s : a) if (s.equals("--s1-lerntor")) return SLerntor.main(basis, a);
+        for (String s : a) if (s.equals("--s1-lerntor-v2")) return SLerntor2.main(basis, a);
         for (String s : a) if (s.equals("--s1-transfer-definition")) return STransfer.schreibeDefinition(basis);
         for (String s : a) if (s.equals("--s1-transfer")) return STransfer.main(basis);
-        System.out.println("Benutzung: run.sh selbst --s1-machbarkeit | --s1-planer | --s1-lerntor [--max N] | --s1-transfer-definition | --s1-transfer");
+        System.out.println("Benutzung: run.sh selbst --s1-machbarkeit | --s1-planer | --s1-lerntor [--max N] | --s1-lerntor-v2 [--max N] | --s1-transfer-definition | --s1-transfer");
         return 1;
     }
 }
