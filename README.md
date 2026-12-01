@@ -297,6 +297,6 @@ Deutungsgrenze: funktionaler Schmerz und funktionale Selbstregulation, keine Aus
 ## GENESIS-1 (Paket `src/genesis`)
 Evolutionäre Stufe nach S1: Behält die Selektion schnelles Lernen im Leben und einen Schmerzweg, und zwar nur in Welten, in denen sie nützen? Fünf Welten (W0 bis W4), ein neutraler Informationsweg und ein Schmerzweg, Kosten nach Nutzung, Drift als Kontrolle. Design: `docs/superpowers/specs/2026-12-01-genesis-1-design.md`, eingefrorene Definition: `selbst/genesis/genesis1-definition.json`.
 
-Befehle: `./run.sh genesis --g1-definition | --g1-machbarkeit [--max N] | --g1-lauf [--max N] | --g1-auswertung`
+Befehle: `./run.sh genesis --g1-definition | --g1-machbarkeit-unabhaengig | --g1-machbarkeit [--max N] | --g1-lauf [--max N] | --g1-auswertung`
 
 **Wichtig:** GENESIS-1 enthält kein langsames individuelles Lernen. Das ist eine bewusste Vereinfachung; es darf nicht behauptet werden, alle drei Zeitebenen (Evolution, langsames Lernen, schnelles Lernen) seien untersucht. Es handelt sich um funktionalen Nutzen, nicht um Erleben.

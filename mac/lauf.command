@@ -44,7 +44,7 @@ echo "Auftrag: $CMD"
 echo "Git-Hash: $(git rev-parse HEAD 2>/dev/null) $(git status --porcelain --untracked-files=no 2>/dev/null | head -1 | sed 's/.*/(ungespeicherte Aenderungen!)/')"
 echo "Kerne gesamt: $NCPU, genutzt (GARTEN_KERNE): $KERNE"
 echo "Start: $(date)"
-for f in besitz/v2/kriterien.json regulation/v2/kriterien.json regulation/v3/kriterien.json selbst/s1/pilot-a-kriterien.json selbst/s1/transfer-definition-v2.json selbst/s1/explorativ-x1x2.json selbst/s1/versuch4-kriterien.json selbst/s1/versuch4-machbarkeit.json selbst/s1/versuch4-machbarkeit-v2.json selbst/genesis/genesis1-definition.json; do [ -f "$f" ] && echo "Pruefsumme $f: $(shasum -a 256 "$f" | cut -d' ' -f1)"; done
+for f in besitz/v2/kriterien.json regulation/v2/kriterien.json regulation/v3/kriterien.json selbst/s1/pilot-a-kriterien.json selbst/s1/transfer-definition-v2.json selbst/s1/explorativ-x1x2.json selbst/s1/versuch4-kriterien.json selbst/s1/versuch4-machbarkeit.json selbst/s1/versuch4-machbarkeit-v2.json selbst/genesis/genesis1-definition.json selbst/genesis/genesis1-machbarkeit-unabhaengig.json; do [ -f "$f" ] && echo "Pruefsumme $f: $(shasum -a 256 "$f" | cut -d' ' -f1)"; done
 ./build.sh >/dev/null 2>&1 || { echo "Bauen fehlgeschlagen - bitte zuerst pruefen.command"; exit 1; }
 i=0
 while [ $i -lt 1000 ]; do

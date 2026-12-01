@@ -11,6 +11,7 @@ public final class GAgent {
     final Rng rng;
     final double[] h = new double[GK.NH], logit = new double[GK.NOUT];
     final boolean[] fr = new boolean[4];
+    boolean allgemein;                                   // nur Analyse: Update wirkt auf X und Y gleich (objektunabhaengige Risikoerinnerung)
     double s;                                            // Schmerzsignal des letzten Takts (Eingang)
     int reflexAktion = -1;                               // vorgemerkter Schritt zurueck
     int antriebRest; int antriebDir;                     // aversiver Antrieb: Richtung zum Ereignisort
@@ -78,7 +79,7 @@ public final class GAgent {
         double k = 0;
         if (w.beruehrt != 0 && (gInfo * evOwn != 0 || gPain * evPain != 0) && gLr > 0) {
             double dInfo = gLr * gInfo * evOwn, dPain = gLr * gPain * evPain;
-            M[w.beruehrt] += GK.ALPHA * (dInfo + dPain);
+            if (allgemein) { M[GK.X] += GK.ALPHA * (dInfo + dPain); M[GK.Y] += GK.ALPHA * (dInfo + dPain); } else M[w.beruehrt] += GK.ALPHA * (dInfo + dPain);
             k += GK.K_UPD * c * (Math.abs(dInfo) + Math.abs(dPain)); nUpdates++;
         }
         s = gPain * evPain;

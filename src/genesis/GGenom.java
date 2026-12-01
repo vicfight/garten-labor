@@ -34,14 +34,19 @@ public final class GGenom {
      * Von Hand gesetzter Agent (Machbarkeit M1): Instinkt = zur naechsten Frucht gehen (Richtungsbits, Gewicht +4) und nicht ohne Not auf Pflanzen treten
      * (Feld mit X oder Y in Zielrichtung: etwa -3,9, gleich stark wie der Fruchtanreiz, unabhaengig von der Art; beides ueber vier Hidden-Einheiten je Richtung). Kein artspezifischer Instinkt.
      */
-    static GGenom handgesetzt(double gLr, double gPain, double gInfo, double gDecay, double gReflex) {
+    static GGenom handgesetzt(double gLr, double gPain, double gInfo, double gDecay, double gReflex) { return handgesetzt(gLr, gPain, gInfo, gDecay, gReflex, VORSICHT); }
+
+    /** Ausgabegewicht der Pflanzenvorsicht: vorsichtig (eingefroren) -4,0, schwach -1,5 (Wirkung etwa -1,4), mittel = Mitte der Gewichte. */
+    static final double VORSICHT = -4.0, SCHWACH = -1.5, MITTEL = (VORSICHT + SCHWACH) / 2;
+
+    static GGenom handgesetzt(double gLr, double gPain, double gInfo, double gDecay, double gReflex, double vorsicht) {
         GGenom k = new GGenom();
         k.g[GK.G_LR] = gLr; k.g[GK.G_PAIN] = gPain; k.g[GK.G_INFO] = gInfo; k.g[GK.G_DECAY] = gDecay; k.g[GK.G_REFLEX] = gReflex;
         int[] zelle = {1, 5, 7, 3};   // Sichtfelder oben, rechts, unten, links
         for (int d = 0; d < 4; d++) {
             k.w[(48 + d) * GK.NH + d] = 2.0; k.w[O_W2 + d * GK.NOUT + d] = 4.0;                         // Frucht-Richtung d
             int hj = 4 + d; k.w[(3 + 5 * zelle[d] + 1) * GK.NH + hj] = 2.0; k.w[(3 + 5 * zelle[d] + 2) * GK.NH + hj] = 2.0;   // Pflanze im Zielfeld
-            k.w[O_W2 + hj * GK.NOUT + d] = -4.0;                                                          // tanh(2) ~ 0,96 -> etwa -3,85
+            k.w[O_W2 + hj * GK.NOUT + d] = vorsicht;                                                          // tanh(2) ~ 0,96 -> etwa -3,85
         }
         return k;
     }

@@ -1,1 +1,1 @@
-genesis --g1-machbarkeit
+genesis --g1-machbarkeit-unabhaengig

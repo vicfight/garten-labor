@@ -17,14 +17,18 @@ public final class GMachbar {
     static double med(double[] x) { return GStat.median(x); }
 
     /** M1 fuer eine Welt: Median-Lebensdauer (Takte plus Restenergie als Gleichstandsbrecher) des Handagenten mit g_lr hoch gegen g_lr = 0, gleiche Welten (gepaart), Kostenstufe niedrig. */
-    static Map<String, Object> m1Welt(int welt, int n) {
+    static Map<String, Object> m1Welt(int welt, int n) { return m1Welt(welt, n, i -> GK.strom(GK.SEED_M, i).nextLong(), GGenom.VORSICHT, GLeben.Opt.INTAKT); }
+
+    /** Verallgemeinerung: Lebensseeds, Basisinstinkt (Ausgabegewicht der Pflanzenvorsicht) und Optionen des lernenden Agenten (nur Analyse: allgemein). */
+    static Map<String, Object> m1Welt(int welt, int n, java.util.function.IntToLongFunction seeds, double vorsicht, GLeben.Opt optLern) {
         double c = GK.KOSTEN[1];
-        GGenom lern = GGenom.handgesetzt(LR_HOCH, PAIN_H, INFO_H, 0, 0), basis = GGenom.handgesetzt(0, PAIN_H, INFO_H, 0, 0);
-        double[] fl = new double[n], fb = new double[n], dl = new double[n], db = new double[n]; int capL = 0, capB = 0;
+        GGenom lern = GGenom.handgesetzt(LR_HOCH, PAIN_H, INFO_H, 0, 0, vorsicht), basis = GGenom.handgesetzt(0, PAIN_H, INFO_H, 0, 0, vorsicht);
+        double[] fl = new double[n], fb = new double[n], dl = new double[n], db = new double[n]; int capL = 0, capB = 0, waL = 0, waB = 0; double stL = 0, stB = 0, koL = 0, koB = 0, mx = 0, my = 0;
         for (int i = 0; i < n; i++) {
-            long s = GK.strom(GK.SEED_M, i).nextLong();
-            GLeben.Erg a = GLeben.leben(lern, welt, c, s, GLeben.Opt.INTAKT, null), b = GLeben.leben(basis, welt, c, s, GLeben.Opt.INTAKT, null);
+            long s = seeds.applyAsLong(i);
+            GLeben.Erg a = GLeben.leben(lern, welt, c, s, optLern, null), b = GLeben.leben(basis, welt, c, s, GLeben.Opt.INTAKT, null);
             fl[i] = a.fitness(); fb[i] = b.fitness(); dl[i] = a.dauer; db[i] = b.dauer; if (a.dauer >= GK.TMAX) capL++; if (b.dauer >= GK.TMAX) capB++;
+            if (a.waechter) waL++; if (b.waechter) waB++; stL += a.stiche; stB += b.stiche; koL += a.kontakte; koB += b.kontakte; mx += a.mX; my += a.mY;
         }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("welt", GK.WNAME[welt]); m.put("leben", n);
@@ -32,6 +36,9 @@ public final class GMachbar {
         m.put("medianDauerLernend", med(dl)); m.put("medianDauerOhneLernen", med(db)); m.put("gewinnNurDauer", med(dl) / med(db) - 1.0);
         m.put("anteilGrenzeLernend", capL / (double) n); m.put("anteilGrenzeOhneLernen", capB / (double) n);
         m.put("mittelDauerLernend", GStat.mean(dl)); m.put("mittelDauerOhneLernen", GStat.mean(db));
+        m.put("waechterAbschaltungenLernend", waL); m.put("waechterAbschaltungenOhneLernen", waB);
+        m.put("stichJeLebenLernend", stL / n); m.put("stichJeLebenOhneLernen", stB / n); m.put("kontakteJeLebenLernend", koL / n); m.put("kontakteJeLebenOhneLernen", koB / n);
+        m.put("mittleresMEndeX_lernend", mx / n); m.put("mittleresMEndeY_lernend", my / n);
         return m;
     }
 

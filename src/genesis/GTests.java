@@ -29,7 +29,26 @@ public final class GTests {
     static String ohneSek(Map<String, Object> m) { Map<String, Object> k = new LinkedHashMap<>(m); k.remove("sek"); return Json.schreibe(k); }
 
     public static void alle(BiConsumer<Boolean, String> c) {
-        welt(c); gedaechtnis(c); reflex(c); kosten(c); drift(c); knockouts(c); statistik(c); repro(c);
+        welt(c); unabhaengig(c); gedaechtnis(c); reflex(c); kosten(c); drift(c); knockouts(c); statistik(c); repro(c);
+    }
+
+    static void unabhaengig(BiConsumer<Boolean, String> c) {
+        try {
+            String j = GUnabh.json(); Path f = Paths.get(GUnabh.REL);
+            c.accept(Json.sha256(j).equals(GUnabh.SHA) && Files.exists(f) && Json.sha256(Files.readString(f, java.nio.charset.StandardCharsets.UTF_8)).equals(GUnabh.SHA), "GENESIS unabhaengige Machbarkeit: Definitionsdatei passt zur eigenen SHA-Konstante");
+            c.accept(j.contains(GDef.SHA) && j.contains("93000000") && j.contains("technik") && j.contains("34 Hauptlaeufe") && j.contains("Waechter"), "GENESIS unabhaengige Machbarkeit: Bezug auf c2d74141, neue Seeds, Waechter-Begruendung, Pipeline-Protokoll, Regel fuer technische Laeufe");
+            c.accept(Json.sha256(GDef.json()).equals(GDef.SHA), "GENESIS alte Definition c2d74141 unveraendert");
+        } catch (java.io.IOException e) { c.accept(false, "GENESIS unabhaengige Machbarkeit: " + e); }
+        // Refactoring-Waechter: alte M1-Seeds und Handagent liefern dieselben Werte wie vor dem Umbau (Cloud-Ergebnis mit 1000 Leben: 0,78707 / 0,03250)
+        c.accept(Math.abs((Double) GMachbar.m1Welt(GK.W2, 200).get("gewinn") - 0.6561850326621552) < 1e-12 && Math.abs((Double) GMachbar.m1Welt(GK.W4, 200).get("gewinn") + 0.01935125319478226) < 1e-12, "GENESIS M1: alte Seeds und Handagent unveraendert (bitgleiche Werte)");
+        GGenom a = GGenom.handgesetzt(0.6, 0.3, 0.3, 0, 0), b = GGenom.handgesetzt(0.6, 0.3, 0.3, 0, 0, GGenom.VORSICHT);
+        c.accept(Arrays.equals(a.w, b.w) && GGenom.MITTEL == (GGenom.SCHWACH + GGenom.VORSICHT) / 2 && GGenom.SCHWACH > GGenom.MITTEL && GGenom.MITTEL > GGenom.VORSICHT, "GENESIS Instinkte: vorsichtig = eingefroren, mittel = Mitte zwischen schwach und vorsichtig");
+        GWelt w = klein(GK.W1, 1); GAgent ag = new GAgent(GGenom.handgesetzt(0, 0, 0, 0, 0), 0.5, 0, 0.5, 0.3, 0, 0, new Rng(1)); ag.allgemein = true; w.schritt(1); ag.nachSchritt(w, Double.NaN);
+        c.accept(ag.M[GK.X] == ag.M[GK.Y] && ag.M[GK.X] > 0, "GENESIS Analysevariante: objektunabhaengiges Gedaechtnis schreibt auf X und Y gleich (Standard: aus)");
+        GLeben.Erg e1 = GLeben.leben(GGenom.handgesetzt(0.6, 0.3, 0.3, 0, 0), GK.W2, GK.KOSTEN[1], 4242, GLeben.Opt.INTAKT, null);
+        c.accept(e1.kontakte >= e1.stiche, "GENESIS Protokoll: Kontakte werden gezaehlt");
+        Map<String, Object> k = GUnabh.w4Kontakte(6);
+        c.accept(((Number) k.get("kontakte")).longValue() > 0 && ((Double) k.get("wahrscheinlichkeitBrennt")) > 0.2 && ((Double) k.get("wahrscheinlichkeitBrennt")) < 0.8, "GENESIS W4-Analyse: Kontaktstatistik laeuft (Rauchtest, kein Ergebnis)");
     }
 
     static void welt(BiConsumer<Boolean, String> c) {
