@@ -113,7 +113,9 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 var POLL_MS = 2000;
 var BED = {A:{name:"Überlebender",farbe:"#7fd1a0",text:"Der Gärtner scheidet aus, wenn ihm die Kraft ausgeht oder das Bein zu schwer verletzt ist."},
            B:{name:"Punktesammler",farbe:"#e6b866",text:"Der Gärtner sammelt nur Punkte und scheidet nie vorzeitig aus."},
-           C:{name:"Abbruchkontrolle",farbe:"#92aed1",text:"Die Runde endet zu einem zufälligen Zeitpunkt, unabhängig vom Zustand des Gärtners."}};
+           C:{name:"Abbruchkontrolle",farbe:"#92aed1",text:"Die Runde endet zu einem fremden Zeitpunkt, unabhängig vom Zustand des Gärtners (im Pilot S1-a gekoppelt: genau dort, wo der Überlebender-Gärtner mit gleichem Netz-Seed und gleichem Schmerz in dieser Episode ausschied)."}};
+var PSCH = {P0:"Verletzung ohne Schmerzsignal",P1:"Schmerzsignal mit aversivem Lohn",P2:"Dornen harmlos",P3:"Schmerzsignal ohne Beeinträchtigung",P4:"Schmerzsignal informativ, ohne aversiven Lohn"};
+function schmerzName(n){var p=String(n.bedingung||"").split("-")[1]; return PSCH[p]||"";}
 var PHASEN3 = ["Üben ohne Gefahr","Dornen kommen dazu","Ernstfall"];
 var AKT = ["geht nach oben","geht nach rechts","geht nach unten","geht nach links","gießt","tut nichts","ruht sich aus (Bein heilt)"];
 var status = null, letzterErfolg = 0, ersterErfolg = false;
@@ -180,7 +182,7 @@ function karteAktualisieren(wrap,n){
   var c=kartenCache[n.id], b=bedBuchstabe(n), info=BED[b]||{name:n.bedingung,farbe:"#92aed1",text:""};
   if(!c){
     var root=el("div","karte "+b); root.title=info.text;
-    var h=el("h3"); var t1=el("span",null,info.name+" · Netz "+n.seed); var t2=el("small",null,n.bedingung); h.appendChild(t1); h.appendChild(t2); root.appendChild(h);
+    var h=el("h3"); var t1=el("span",null,info.name+" · Netz "+n.seed); var t2=el("small",null,n.bedingung+(schmerzName(n)?" · "+schmerzName(n):"")); h.appendChild(t1); h.appendChild(t2); root.appendChild(h);
     var ph=el("div","phase"); root.appendChild(ph);
     var bal=el("div","balken"); var bi=document.createElement("i"); bi.style.background=info.farbe; bal.appendChild(bi); root.appendChild(bal);
     var pz=el("div","sub"); pz.style.marginTop="4px"; root.appendChild(pz);
@@ -229,7 +231,7 @@ function zeichneKurve(can,k,key,farbe,prozent){
 var kino={netz:null, key:null, traj:null, idx:0, spielt:false, letzt:0, rest:0, neuKey:null, endePause:0};
 var feld=$("feld"), fg=feld.getContext("2d");
 
-function netzName(n){var b=BED[bedBuchstabe(n)]; return (b?b.name:n.bedingung)+" · Netz "+n.seed+" ("+n.bedingung+")";}
+function netzName(n){var b=BED[bedBuchstabe(n)]; return (b?b.name:n.bedingung)+" · Netz "+n.seed+" ("+n.bedingung+(schmerzName(n)?", "+schmerzName(n):"")+")";}
 function kinoAktualisieren(netze){
   var sel=$("netzWahl"), have={}, i, o;
   for(i=0;i<sel.options.length;i++) have[sel.options[i].value]=sel.options[i];

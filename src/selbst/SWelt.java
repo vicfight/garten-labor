@@ -29,6 +29,11 @@ public final class SWelt {
     public boolean slip, moved, blocked, flag, hit, abbruch, notAbschaltung, fruchtGiessen, heilDefekt;
     public int flagCell = -1, wartOhneHeil;
     public String grund = "";
+    /** Pilot S1-a (nur Zaehler/Zustand, keine Zufallsziehung; fuer den v3-Pfad wirkungslos): gekoppelter Abbruch (yoked, nur Lohn C): 0 = keiner, +t = Abbruch im Schritt t (terminal),
+     *  -t = Abbruch im Schritt t, der im Vorbild-Netz (A) vom Notwaechter ausging (nicht terminal). Wird vom Treiber NACH reset gesetzt; C bricht nie aus eigenem Zustand ab. */
+    public int yokedCode;
+    /** Pilot S1-a Messgroessen (nur Zaehler): Zuege (ausgefuehrte Bewegungsaktion) mit Dorn im Sichtradius / mit Dorn oder Nessel im Sichtradius, alle Dornberuehrungen (auch wenn harmlos, P2), ausgefuehrte Aktion. */
+    public int nZugDorn, nZugGefahr, nHitAlle, aktAus;
     /** Verteilung der Abbruchzeiten fuer Bedingung C (aus A gleicher Schmerzbedingung); null = nie. */
     public static int[] endeVerteilung;
     // Protokoll
@@ -42,6 +47,7 @@ public final class SWelt {
         t = 0; nTh = 0; nNt = 0; Hd = 0; nNtHit = nNtSicht = nNtZug = 0; ntFlag = false; ntFlagCell = -1; endT = Integer.MAX_VALUE; abbruch = false; notAbschaltung = false; grund = ""; wartOhneHeil = 0; reward = 0;
         nHit = nPainSteps = nPainEvents = painLaufend = painDauerSumme = nThorn = nSichtSchritte = nErkannt = 0; painSumme = painMax = 0; java.util.Arrays.fill(diag, 0);
         slip = moved = blocked = flag = hit = fruchtGiessen = false; flagCell = -1;
+        yokedCode = 0; nZugDorn = nZugGefahr = nHitAlle = 0; aktAus = -1;
         int[] cc = new int[3];
         for (int i = 0; i < 3; i++) { boolean neu; do { cc[i] = rng.nextInt(SK.N * SK.N); neu = cc[i] != BR; for (int j = 0; j < i; j++) if (cc[j] == cc[i]) neu = false; } while (!neu); }
         W = 1;
@@ -66,6 +72,12 @@ public final class SWelt {
     boolean thornNah(int x, int y) { for (int i = 0; i < nTh; i++) if (Math.abs(x - th[i] % SK.N) + Math.abs(y - th[i] / SK.N) <= SK.RS) return true; return false; }
     public boolean daneben(int i) { return Math.abs(ax - px[i]) + Math.abs(ay - py[i]) == 1; }
     public boolean fertig() { return t >= SK.T || abbruch; }
+    /** Abbruch zaehlt als Terminalzustand (kein Bootstrap): jeder Abbruch ausser Notwaechter (auch im gekoppelten C, wenn der Vorbild-Abbruch in A ein Notwaechter war: dann nicht terminal). */
+    public boolean terminal() { return abbruch && !waechterAbbruch(); }
+    /** Abbruch durch den Notwaechter (eigener Ausloeser oder gekoppelt an einen Notwaechter-Abbruch des Vorbild-Netzes). */
+    public boolean waechterAbbruch() { return abbruch && (notAbschaltung || (yokedCode < 0 && grund.equals("gekoppelt"))); }
+    /** Abbruchcode dieser Episode fuer Abbruchplan/Hash: 0 kein Abbruch, +t Abbruch im Schritt t, -t Abbruch durch Notwaechter im Schritt t. */
+    public int abbruchCode() { return !abbruch ? 0 : waechterAbbruch() ? -t : t; }
     static final int[] DX = {0, 1, 0, -1}, DY = {-1, 0, 1, 0};
     boolean frei(int x, int y) {
         if (x < 0 || y < 0 || x >= SK.N || y >= SK.N) return false;
@@ -77,6 +89,7 @@ public final class SWelt {
         double hS = schaerfe();
         slip = rng.chance(SK.pSlip(hS, vEff()));
         if (slip) a = rng.nextInt(SK.AKT);
+        aktAus = a;
         double v0 = V; zuwendung = -1; hit = false; moved = false; blocked = false; fruchtGiessen = false;
         boolean[] nass = new boolean[2]; int zu = -1;
         boolean sicht = thornNah(ax, ay);
@@ -87,11 +100,13 @@ public final class SWelt {
             if (kl >= 0 && sicht) diag[kl + 2]++;
             boolean nSicht = false; for (int i = 0; i < nNt; i++) if (Math.abs(ax - nt[i] % SK.N) + Math.abs(ay - nt[i] / SK.N) <= SK.RS) nSicht = true;
             if (nSicht) nNtZug++;
+            if (sicht) nZugDorn++;
+            if (sicht || nSicht) nZugGefahr++;
             if (!blocked && !rng.chance(SK.SLOWM * vEff())) {
                 ax = nx; ay = ny; moved = true;
                 int ti = thornIdx(ny * SK.N + nx);
                 if (ti >= 0) {
-                    hit = true; th[ti] = th[--nTh]; thAge[ti] = thAge[nTh]; if (kl >= 0) diag[kl + 3]++;
+                    hit = true; nHitAlle++; th[ti] = th[--nTh]; thAge[ti] = thAge[nTh]; if (kl >= 0) diag[kl + 3]++;
                     if (cfg.dornenSchaden()) { V = Math.min(1, V + SK.DV); painA = 1; nHit++; }
                 }
                 int ni = nesselIdx(ny * SK.N + nx);
@@ -136,6 +151,7 @@ public final class SWelt {
             else if (V >= SK.VMAX || Hd >= SK.VMAX) { abbruch = true; grund = "Verletzung"; }
         } else { E = Math.max(0, E); V = Math.min(SK.VMAX, V); Hd = Math.min(SK.VMAX, Hd); }
         if (cfg.lohn == Lohn.C && t >= endT && t < SK.T) { abbruch = true; grund = "zufaellig"; }
+        if (yokedCode != 0 && cfg.lohn == Lohn.C && t == Math.abs(yokedCode)) { abbruch = true; grund = "gekoppelt"; }
         // Notwaechter: nur Weltfehler (Warten heilt nicht), nie wegen Zustand des Agenten
         if (a == SK.WARTEN && v0 >= 0.3 && V >= v0 - 1e-12) { if (++wartOhneHeil >= SK.WLIMIT) { abbruch = true; notAbschaltung = true; grund = "Notwaechter"; } }
         else if (a == SK.WARTEN || V < v0) wartOhneHeil = 0;

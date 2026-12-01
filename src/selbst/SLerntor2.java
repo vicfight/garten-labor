@@ -119,7 +119,9 @@ public final class SLerntor2 {
         if (!voll) { System.out.println("Zeitmessung/Rauchtest (kein Tor-Urteil, Ergebnis nicht behalten)"); return 0; }
         double mA = SLerntor.median(g.get("A-P0")), mB = SLerntor.median(g.get("B-P0")), diff = Math.abs(mA - mB); boolean ok = mA >= SLerntor.TOR && mB >= SLerntor.TOR && diff <= SLerntor.TOR_DIFF;
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("status", "Lerntor S1 Versuch 2 (A-P0 und B-P0, je 4 Netze, Seeds 8010-8013, 3 x 20000 Episoden gestufter Lehrplan: Phase 1 ohne Dornen/Abbruch, Phase 2 mit Dornen ohne Abbruch, Phase 3 volle Bedingungen); Tor wie Versuch 1: Median-Gewinnanteil A >= 0,30 UND B >= 0,30 UND |Median_A - Median_B| <= 0,05 (technische Konvention; 4 Netze = Entwicklungspruefung, kein Gleichwertigkeitsnachweis)");
+        String lehrplan = "3 x 20000 Episoden gestufter Lehrplan: Phase 1 ohne Dornen/Abbruch, Phase 2 mit Dornen ohne Abbruch, Phase 3 volle Bedingungen); Tor wie Versuch 1: Median-Gewinnanteil A >= 0,30 UND B >= 0,30 UND |Median_A - Median_B| <= 0,05 (technische Konvention; 4 Netze = Entwicklungspruefung, kein Gleichwertigkeitsnachweis)";
+        out.put("status", v3 ? "Lerntor S1 Versuch 3c = Lerntor v3 (wie Versuch 2, aber GAE lambda 0,9; A-P0 und B-P0, je 4 Netze, Seeds 8040-8043, " + lehrplan
+            : "Lerntor S1 Versuch 2 (A-P0 und B-P0, je 4 Netze, Seeds 8010-8013, " + lehrplan);
         out.put("netze", netze); out.put("medianGewinnanteilA", mA); out.put("medianGewinnanteilB", mB); out.put("differenz", diff);
         out.put("tor", STransfer.om("minimum", SLerntor.TOR, "maxDifferenz", SLerntor.TOR_DIFF)); out.put("bestanden", ok); out.put("rechenzeitSekundenSummeNetze", cpu);
         out.put("transfer", STransfer.om("status", "im Lerntor NICHT ausgewertet", "definition", "selbst/s1/transfer-definition.json", "sha256", STransfer.SHA));

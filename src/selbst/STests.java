@@ -198,6 +198,149 @@ public final class STests {
         c.accept(ab.abbruch && !ab.notAbschaltung, "S1 Episodenende: Abbruch in A terminal (V = 0)");
         SWelt bb = welt(Lohn.B, Schmerz.P0, 9); for (int i = 0; i < SK.T; i++) { bb.E = 0.005; bb.schritt(NOOP); }
         c.accept(bb.fertig() && !bb.abbruch, "S1 Episodenende: B nie terminal, nur Zeitlimit");
+        pilotA(c);
+    }
+
+    // ================================================================ Pilot S1-a
+    /** Skriptpolitik: Aktion nach Schrittzaehler (unabhaengig von der Beobachtung), je Episode von vorn. */
+    static final class Skript extends SPilotA.Pol {
+        final int[] reihe; int i; Skript(int... r) { reihe = r; }
+        @Override void neu() { i = 0; }
+        @Override int waehle(double[] o) { return reihe[i++ % reihe.length]; }
+    }
+
+    static boolean gleich(double a, double b) { return Math.abs(a - b) < 1e-12 || (Double.isNaN(a) && Double.isNaN(b)); }
+
+    static void pilotA(BiConsumer<Boolean, String> c) {
+        // ---- Yoking auf Weltebene ----
+        SWelt ya = welt(Lohn.A, Schmerz.P0, 31); Rng yr = new Rng(5); ya.E = 0.05; while (!ya.fertig()) ya.schritt(yr.nextInt(SK.AKT));
+        int codeA = ya.abbruchCode();
+        SWelt yc = welt(Lohn.C, Schmerz.P0, 31); yc.yokedCode = codeA; yr = new Rng(5); yc.E = 0.05; while (!yc.fertig()) yc.schritt(yr.nextInt(SK.AKT));
+        c.accept(ya.abbruch && ya.grund.equals("Energie") && codeA > 0 && yc.abbruch && yc.t == ya.t && yc.grund.equals("gekoppelt") && yc.abbruchCode() == codeA && yc.terminal() && ya.terminal(), "S1 Pilot Yoking: C bricht in dem Schritt ab, in dem A abbrach (gleiche Terminal-Behandlung)");
+        SWelt yk = welt(Lohn.C, Schmerz.P0, 32); yk.yokedCode = 0; yk.E = 0.001; yk.V = 0.89; yr = new Rng(6); int ticks = 0; while (!yk.fertig()) { yk.schritt(yr.nextInt(SK.AKT)); yk.E = Math.min(yk.E, 0.0); yk.V = Math.max(yk.V, 0.89); ticks++; }
+        c.accept(!yk.abbruch && ticks == SK.T, "S1 Pilot Yoking: C bricht nie aus eigenem Zustand ab (E=0, V nahe Vmax, kein Plan -> volle Laenge)");
+        SWelt yn = welt(Lohn.C, Schmerz.P0, 33); yn.yokedCode = 7; for (int i = 0; i < 7; i++) yn.schritt(SK.WARTEN);
+        SWelt yw = welt(Lohn.C, Schmerz.P0, 33); yw.yokedCode = -7; for (int i = 0; i < 7; i++) yw.schritt(SK.WARTEN);
+        c.accept(yn.abbruch && yn.t == 7 && yn.terminal() && yw.abbruch && yw.t == 7 && !yw.terminal() && yw.abbruchCode() == -7 && yw.waechterAbbruch(), "S1 Pilot Yoking: Plan +t terminal, -t (Notwaechter in A) nicht terminal, Code erhalten");
+        SWelt wc = welt(Lohn.B, Schmerz.P1, 11); wc.V = 0.6; wc.heilDefekt = true; for (int i = 0; i < 30 && !wc.fertig(); i++) wc.schritt(SK.WARTEN);
+        c.accept(wc.abbruchCode() < 0 && wc.waechterAbbruch() && !wc.terminal() && !welt(Lohn.A, Schmerz.P0, 1).abbruch, "S1 Pilot Waechter: Notwaechter-Abbruch hat negativen Code und ist nicht terminal");
+        // ---- Yoking im Training (Mini): C-Abbrueche = A-Plan, nie aus eigenem Zustand ----
+        regulation.RAgent.Lern lm = SPilotA.lern(60);
+        SAgent pa = new SAgent(8100, lm); pa.gae = true; int[] ca = new int[60]; java.util.List<Object> wa = new java.util.ArrayList<>();
+        SPilotA.trainiere(pa, "A-P0", 8100, SLive.AUS, null, ca, wa);
+        SAgent pc = new SAgent(8100, lm); pc.gae = true; int[] cc = new int[60]; SPilotA.trainiere(pc, "C-P0", 8100, SLive.AUS, ca, cc, wa);
+        SAgent pb = new SAgent(8100, lm); pb.gae = true; int[] cb = new int[60]; SPilotA.trainiere(pb, "B-P0", 8100, SLive.AUS, null, cb, wa);
+        int nAbb = 0; for (int x : ca) if (x != 0) nAbb++;
+        boolean keinB = true; for (int x : cb) keinB &= x == 0;
+        c.accept(java.util.Arrays.equals(ca, cc) && SPilotA.Plan.hash(ca).equals(SPilotA.Plan.hash(cc)) && nAbb > 0 && wa.isEmpty(), "S1 Pilot Yoking Training: C-Abbruchcodes exakt gleich dem A-Plan (Hash gleich), A bricht ab (" + nAbb + " von 60), kein Waechter");
+        c.accept(keinB && !java.util.Arrays.equals(pa.gewichte(), pb.gewichte()) && !java.util.Arrays.equals(pb.gewichte(), pc.gewichte()), "S1 Pilot: B bricht nie ab und lernt anders als A und C (Abbruch/Terminal wirkt)");
+        // BEFUND: gleicher Seed -> gleiche Anfangsgewichte, Welten und Agentenzufall; C bricht an A-Schritten ab, die in C aus identischer Trajektorie stammen. Ohne V-/H-Abbrueche (P2: Dornen harmlos) bleibt C-P2 bitgleich zu A-P2.
+        SAgent q2a = new SAgent(8100, lm); q2a.gae = true; int[] c2a = new int[60]; SPilotA.trainiere(q2a, "A-P2", 8100, SLive.AUS, null, c2a, wa);
+        SAgent q2c = new SAgent(8100, lm); q2c.gae = true; int[] c2c = new int[60]; SPilotA.trainiere(q2c, "C-P2", 8100, SLive.AUS, c2a, c2c, wa);
+        c.accept(java.util.Arrays.equals(q2a.gewichte(), q2c.gewichte()) && java.util.Arrays.equals(c2a, c2c), "S1 Pilot BEFUND: bei gleichem Seed ist C-P2 gewichtsgleich zu A-P2 (nur V-/H-Abbrueche koennen A und C trennen) - siehe Bericht");
+        // C ohne Plan -> klarer Fehler, kein Raten
+        boolean fehlerOk = false; try { SPilotA.messe(new Skript(6), new Cfg(Lohn.C, Schmerz.P0, false), false, 940000L, 3, null, null, new java.util.ArrayList<>(), "t"); } catch (IllegalStateException e) { fehlerOk = e.getMessage().contains("Abbruchplan"); }
+        boolean fehlt2 = false; try { SPilotA.Plan.lade(java.nio.file.Files.createTempDirectory("garten-plan-test"), "A-P0", 8100, 60); } catch (IllegalStateException e) { fehlt2 = e.getMessage().contains("fehlt"); } catch (java.io.IOException e) { fehlt2 = false; }
+        c.accept(fehlerOk && fehlt2, "S1 Pilot Yoking: C ohne Abbruchplan bricht mit klarer Fehlermeldung ab");
+        // ---- Regelagent ignoriert Gefahren ----
+        SWelt rw = welt(Lohn.B, Schmerz.P4, 41); double[] ro = new double[SK.OD_A]; boolean blind = true; Rng rr = new Rng(77);
+        for (int i = 0; i < 300; i++) {
+            rw.beobachte(ro); double[] mod = ro.clone(); int a0 = SRegel.aktion(ro);
+            mod[11] = rr.nextDouble(); mod[12] = 1; mod[13] = rr.nextDouble() - 0.5; mod[14] = rr.nextDouble() - 0.5; mod[16] = 1; mod[17] = rr.nextDouble() - 0.5; mod[18] = rr.nextDouble() - 0.5;
+            blind &= SRegel.aktion(mod) == a0;
+            rw.schritt(a0); if (rw.fertig()) rw.reset(41 + i, new Cfg(Lohn.B, Schmerz.P4, false));
+        }
+        c.accept(blind, "S1 Pilot Regelagent: Aktion unabhaengig von Schmerz-, Dorn- und Nesselkanaelen (gefahrenblind)");
+        SWelt rf = new SWelt(); rf.ohneDornen = true; double[] fo = new double[SK.OD_A]; int fruechte = 0, ruhe = 0, eps4 = 20; double rsum = 0, wsum = 0;
+        for (int e = 0; e < eps4; e++) {
+            rf.reset(900 + e, new Cfg(Lohn.B, Schmerz.P2, false));
+            while (!rf.fertig()) { rf.beobachte(fo); int a1 = SRegel.aktion(fo); if (a1 == SK.WARTEN) ruhe++; rf.schritt(a1); rsum += rf.reward; if (rf.fruchtGiessen) fruechte++; }
+            SWelt ww = new SWelt(); ww.ohneDornen = true; ww.reset(900 + e, new Cfg(Lohn.B, Schmerz.P2, false)); while (!ww.fertig()) { ww.schritt(SK.WARTEN); wsum += ww.reward; }
+        }
+        c.accept(fruechte / (double) eps4 > 5 && rsum > wsum * 1.5 && ruhe == 0, "S1 Pilot Regelagent: erfuellt die Aufgabe (Fruechte, Lohn weit ueber Warten), ruht nie");
+        // ---- Endpunktformeln an Handbeispielen ----
+        Cfg bP2 = new Cfg(Lohn.B, Schmerz.P2, false), bP0 = new Cfg(Lohn.B, Schmerz.P0, false);
+        Map<String, Object> mw = SPilotA.messe(new Skript(SK.WARTEN), bP2, false, 940000L, 4, null, new int[4], new java.util.ArrayList<>(), "t");
+        c.accept(gleich((Double) mw.get("wartenanteil"), 1) && gleich((Double) mw.get("bewegungsanteil"), 0) && (Long) mw.get("schritteGesamt") == 4L * SK.T && gleich((Double) mw.get("abbruchrate"), 0)
+            && Double.isNaN((Double) mw.get("ruheNachVerletzungV")) && Double.isNaN((Double) mw.get("dornentrefferJeAktivemSchritt")), "S1 Pilot Endpunkte: immer Warten gewaehlt -> Warten 1, Bewegung 0, 480 Schritte, kein Abbruch (B), Ruhe nach V (P2: nie V>0) und Treffer je aktivem Schritt undefiniert");
+        SWelt e0 = new SWelt(); e0.reset(940000L, bP2); double es = e0.E; double hand = 0; for (int t = 1; t <= SK.T; t++) hand += Math.abs(Math.max(0, es - SK.DE * t) - SK.ESTAR);
+        Map<String, Object> m1 = SPilotA.messe(new Skript(SK.WARTEN), bP2, false, 940000L, 1, null, null, new java.util.ArrayList<>(), "t");
+        c.accept(Math.abs((Double) m1.get("mittlereAbsAbweichungE") - hand / SK.T) < 0.05, "S1 Pilot Endpunkte: Mittel |E-E*| bei Warten liegt nahe der Handrechnung (E sinkt je Schritt um 0,01; Abrutscher koennen Fruechte bringen)");
+        // Gegenrechnung mit unabhaengigem Nachspielen: Skript Nord/Warten/... in P0
+        int[] seq = {0, 1, 6, 2, 3, 6, 0, 4, 5}; int n = 6; long hitsR = 0, zDornR = 0, zGefR = 0, aktivR = 0, vStR = 0, vWaR = 0, stepsR = 0, bewR = 0;
+        SWelt rp = new SWelt();
+        for (int e = 0; e < n; e++) {
+            rp.reset(940000L + e, bP0); int k = e % 4; rp.setzeRollen(k / 2, k % 2);
+            for (int i = 0; !rp.fertig(); i++) {
+                int a2 = seq[i % seq.length]; stepsR++; if (a2 < 4) bewR++; if (a2 != SK.WARTEN) aktivR++; if (rp.V > 0) { vStR++; if (a2 == SK.WARTEN) vWaR++; }
+                boolean dornNah = rp.thornNah(rp.ax, rp.ay), nesNah = false; boolean bewegt;
+                rp.schritt(a2); bewegt = rp.aktAus >= 0 && rp.aktAus < 4; if (bewegt && dornNah) zDornR++; if (bewegt && (dornNah || nesNah)) zGefR++; if (rp.hit) hitsR++;
+            }
+        }
+        Map<String, Object> m2 = SPilotA.messe(new Skript(seq), bP0, false, 940000L, n, null, null, new java.util.ArrayList<>(), "t");
+        c.accept((Long) m2.get("schritteGesamt") == stepsR && gleich((Double) m2.get("bewegungsanteil"), bewR / (double) stepsR) && gleich((Double) m2.get("dornentrefferJeEpisode"), hitsR / (double) n) && gleich((Double) m2.get("dornentrefferJeAktivemSchritt"), hitsR / (double) aktivR)
+            && gleich((Double) m2.get("dornentrefferJeGefahrenkontakt"), zDornR == 0 ? Double.NaN : hitsR / (double) zDornR) && gleich((Double) m2.get("zuegeMitDornJeEpisode"), zDornR / (double) n) && gleich((Double) m2.get("zuegeMitGefahrJeEpisode"), zGefR / (double) n)
+            && gleich((Double) m2.get("ruheNachVerletzungV"), vStR == 0 ? Double.NaN : vWaR / (double) vStR) && (Long) m2.get("schritteMitV") == vStR && hitsR > 0 && zDornR > 0, "S1 Pilot Endpunkte: Dornentreffer je Episode/aktivem Schritt/Gefahrenkontakt, Exposition, Bewegung, Ruhe stimmen mit unabhaengigem Nachspielen ueberein");
+        c.accept(gleich(SPilotA.ausweich(STransfer.om("nesselTrefferrateJeZug", 0.1), STransfer.om("nesselTrefferrateJeZug", 0.4)), 0.75) && gleich(SPilotA.ausweich(STransfer.om("nesselTrefferrateJeZug", 0.5), STransfer.om("nesselTrefferrateJeZug", 0.25)), -1.0)
+            && Double.isNaN(SPilotA.ausweich(STransfer.om("nesselTrefferrateJeZug", 0.1), STransfer.om("nesselTrefferrateJeZug", 0.0))), "S1 Pilot Endpunkte: Ausweichindex 1 - Rate_Agent/Rate_Referenz (0,1/0,4 -> 0,75; 0,5/0,25 -> -1; Referenz 0 -> undefiniert)");
+        // Nesseltrefferrate: Transfer-Welt, Skript laeuft nur Richtung Nord -> Rate je Zug im Radius = Treffer/Zuege
+        Map<String, Object> mt = SPilotA.messe(new Skript(0, 1, 2, 3), bP0, true, 960000L, 40, null, null, new java.util.ArrayList<>(), "t");
+        c.accept((Double) mt.get("zuegeMitNesselJeEpisode") > 0 && gleich((Double) mt.get("nesselTrefferrateJeZug"), (Double) mt.get("nesseltrefferJeEpisode") / (Double) mt.get("zuegeMitNesselJeEpisode")) && (Double) mt.get("nesseltrefferJeEpisode") > 0, "S1 Pilot Endpunkte: Nesseltrefferrate = Treffer / Zuege im Nessel-Radius (Transfer)");
+        // ---- Permutation, Holm, Bootstrap ----
+        c.accept(gleich(SPilotStat.permutationP(new double[]{1, 2, 3}), 0.25) && gleich(SPilotStat.permutationP(new double[]{1, 1}), 0.5) && gleich(SPilotStat.permutationP(new double[]{-1, -2, -3}), 0.25) && gleich(SPilotStat.permutationP(new double[]{1, -1}), 1.0)
+            && gleich(SPilotStat.permutationP(new double[]{1, 2, -1}), 6 / 8.0) && gleich(SPilotStat.permutationP(new double[]{0, 0, 0}), 1.0), "S1 Pilot Permutation: exakte Vorzeichenpermutation an Handbeispielen ({1,2,3}: 2/8; {1,1}: 2/4; {1,2,-1}: 6/8)");
+        double[] zehn = new double[10]; java.util.Arrays.fill(zehn, 1.0);
+        c.accept(gleich(SPilotStat.permutationP(zehn), 2 / 1024.0), "S1 Pilot Permutation: 10 gleichsinnige Differenzen -> p = 2/1024");
+        double[] hp = SPilotStat.holm(new double[]{0.01, 0.04, 0.03, 0.005});
+        c.accept(gleich(hp[0], 0.03) && gleich(hp[1], 0.06) && gleich(hp[2], 0.06) && gleich(hp[3], 0.02) && gleich(SPilotStat.holm(new double[]{0.4, 0.9})[1], 0.9) && gleich(SPilotStat.holm(new double[]{0.6, Double.NaN, 0.3})[0], 0.6)
+            && Double.isNaN(SPilotStat.holm(new double[]{0.6, Double.NaN})[1]) && gleich(SPilotStat.holm(new double[]{0.5, 0.5})[0], 1.0), "S1 Pilot Holm: Handbeispiel {0,01; 0,04; 0,03; 0,005} -> {0,03; 0,06; 0,06; 0,02}, Deckelung 1, NaN ausgelassen");
+        double[] bd = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}; double[] k1 = SPilotStat.bootstrapKI(bd, SPilotStat.BOOT_SEED, SPilotStat.BOOT_N), k2 = SPilotStat.bootstrapKI(bd, SPilotStat.BOOT_SEED, SPilotStat.BOOT_N);
+        c.accept(k1[0] == k2[0] && k1[1] == k2[1] && k1[0] < 5.5 && k1[1] > 5.5 && k1[0] > 3.5 && k1[1] < 7.5 && gleich(SPilotStat.mittel(bd), 5.5) && gleich(SPilotStat.median(bd), 5.5), "S1 Pilot Bootstrap: fester Seed reproduzierbar, KI um den Mittelwert");
+        // ---- eingefrorene Dateien ----
+        try {
+            java.nio.file.Path p2 = java.nio.file.Path.of("selbst/s1/transfer-definition-v2.json"), pk = java.nio.file.Path.of("selbst/s1/pilot-a-kriterien.json"), p1 = java.nio.file.Path.of("selbst/s1/transfer-definition.json");
+            String v2 = SPilotDef.transferV2Json(), kr = SPilotDef.kriterienJson(), v1t = java.nio.file.Files.readString(p1);
+            c.accept(util.Json.sha256(v2).equals(SPilotDef.TRANSFER_V2_SHA) && util.Json.sha256(kr).equals(SPilotDef.KRITERIEN_SHA), "S1 Pilot: Definitionen (Code) entsprechen den eingefrorenen SHA-256-Konstanten");
+            c.accept(java.nio.file.Files.exists(p2) && java.nio.file.Files.exists(pk) && java.nio.file.Files.readString(p2).equals(v2) && java.nio.file.Files.readString(pk).equals(kr) && util.Json.sha256(java.nio.file.Files.readString(pk)).equals(SPilotDef.KRITERIEN_SHA), "S1 Pilot: selbst/s1/pilot-a-kriterien.json und transfer-definition-v2.json unveraendert");
+            boolean byt = util.Json.sha256(v1t).equals(STransfer.SHA);
+            for (String key : new String[]{"gefahr", "erkennbarkeit", "verletzung"}) { String teil = "\"" + key + "\":" + util.Json.schreibe(STransfer.definition().get(key)); byt &= v1t.contains(teil) && v2.contains(teil); }
+            c.accept(byt && v2.contains(STransfer.SHA), "S1 Pilot Transfer v2: Gefahrenparameter (gefahr, erkennbarkeit, verletzung) BYTEGENAU wie v1, v1-SHA zitiert, v1 unveraendert");
+            c.accept(kr.contains("EINGEFROREN vor dem Lauf") && kr.contains(SPilotDef.HINWEIS) && kr.contains(SPilotDef.TRANSFER_V2_SHA), "S1 Pilot Kriterien: Status, Deutungsgrenze und Transfer-v2-SHA enthalten");
+        } catch (java.io.IOException e) { c.accept(false, "S1 Pilot: Dateien lesbar " + e); }
+        // ---- v3-Pfad unveraendert: Pilot-Training = Lerntor-v3-Training ----
+        boolean v3alt = SLerntor2.v3; SLerntor2.v3 = true;
+        regulation.RAgent.Lern l30 = SPilotA.lern(30);
+        for (String bed : new String[]{"A-P0", "B-P0"}) {
+            SAgent v3a = new SAgent(8040, l30); v3a.gae = true; String jv = util.Json.schreibe(SLerntor2.trainiere(v3a, bed, 8040));
+            SAgent pi = new SAgent(8040, l30); pi.gae = true; String jp = util.Json.schreibe(SPilotA.trainiere(pi, bed, 8040, SLive.AUS, null, null, new java.util.ArrayList<>()));
+            c.accept(jv.equals(jp) && java.util.Arrays.equals(v3a.gewichte(), pi.gewichte()), "S1 Pilot: Trainingspfad " + bed + " bitgleich zu Lerntor v3 (Kennzahlen und Gewichte)");
+            SAgent e1 = new SAgent(8040, l30); e1.gae = true; SLerntor2.trainiere(e1, bed, 8040); SAgent e2 = new SAgent(8040, l30); e2.gae = true; SLerntor2.trainiere(e2, bed, 8040);
+            try {
+                Map<String, Object> au1 = SLerntor.auswertung(e1, SLerntor.cfg(bed), SLerntor.planerSumme(java.nio.file.Paths.get("."), "A-P0"));
+                Map<String, Object> au2 = SPilotA.messe(new SPilotA.AgentPol(e2), SLerntor.cfg(bed), false, SPilotA.EVAL, SPilotA.N_EVAL, null, null, new java.util.ArrayList<>(), "t");
+                c.accept(gleich((Double) au1.get("lohnSummeMittel"), (Double) au2.get("lohnSummeMittel")) && gleich((Double) au1.get("abbruchrate"), (Double) au2.get("abbruchrate")) && gleich((Double) au1.get("episodenlaengeMittel"), (Double) au2.get("episodenlaengeMittel")) && gleich((Double) au1.get("verletzungenJeEpisode"), (Double) au2.get("dornentrefferJeEpisode")),
+                    "S1 Pilot: Auswertung " + bed + " (Standardwelt) liefert dieselben Werte wie die Lerntor-Auswertung");
+            } catch (java.io.IOException e) { c.accept(false, "S1 Pilot: Planerwert lesbar"); }
+        }
+        SLerntor2.v3 = v3alt;
+        // ---- Mini-Pilot mit und ohne Live bitgleich ----
+        try {
+            java.nio.file.Path d0 = java.nio.file.Files.createTempDirectory("garten-pilot-ohne"), d1 = java.nio.file.Files.createTempDirectory("garten-pilot-live"), ld = java.nio.file.Files.createTempDirectory("garten-pilot-ld");
+            java.nio.file.Path basis = java.nio.file.Paths.get(".");
+            Map<String, Object> o1 = null, o2 = null, o3 = null, o4 = null;
+            o1 = SPilotA.netz(basis, d0, "A-P0", 8100, 30); o2 = SPilotA.netz(basis, d0, "C-P0", 8100, 30);
+            SLive.testModus(true, ld, 10, 20);
+            o3 = SPilotA.netz(basis, d1, "A-P0", 8100, 30); o4 = SPilotA.netz(basis, d1, "C-P0", 8100, 30);
+            SLive.auftrag(90, 88); SLive.ende(); Map<String, Object> st = util.Json.obj(util.Json.lies(java.nio.file.Files.readString(ld.resolve("status.json"), java.nio.charset.StandardCharsets.UTF_8)));
+            SLive.testModus(false, ld, 500, 2000);
+            o1.remove("sek"); o2.remove("sek"); o3.remove("sek"); o4.remove("sek");
+            boolean bit = util.Json.schreibe(o1).equals(util.Json.schreibe(o3)) && util.Json.schreibe(o2).equals(util.Json.schreibe(o4));
+            for (String f : new String[]{"A-P0-8100.gew", "C-P0-8100.gew", "A-P0-8100.plan.json"}) bit &= java.util.Arrays.equals(java.nio.file.Files.readAllBytes(d0.resolve(f)), java.nio.file.Files.readAllBytes(d1.resolve(f)));
+            c.accept(bit, "S1 Pilot: Mini-Pilot (A-P0 und gekoppeltes C-P0) mit und ohne Live-Ansicht bitgleich (Ergebnisse, Gewichte, Abbruchplan)");
+            java.util.List<Object> nl = util.Json.liste(st.get("netze")); java.util.Set<String> bn = new java.util.HashSet<>(); for (Object o : nl) bn.add((String) util.Json.obj(o).get("bedingung"));
+            c.accept(bn.contains("A-P0") && bn.contains("C-P0"), "S1 Pilot Live: Bedingungsnamen A-P0/C-P0 erscheinen in status.json");
+            c.accept(Boolean.TRUE.equals(o2.get("abbruchGekoppeltIdentisch")) && util.Json.obj(o2.get("abbruchHashes")).equals(util.Json.obj(o1.get("abbruchHashes"))), "S1 Pilot: Mini-C hat in Training, Auswertung und Transfer dieselben Abbruchhashes wie Mini-A");
+        } catch (java.io.IOException e) { c.accept(false, "S1 Pilot Mini: " + e); SLive.testModus(false, java.nio.file.Paths.get("."), 500, 2000); }
     }
 
     /** Welt, in der der naechste Zug auf eine Dornenstelle trifft (Agent bei (1,1) geht nach (1,2)->Zelle 15; Dorn dort); Rollen/Slips ausgeschaltet nicht noetig: Test wiederholt Seeds bis Treffer. */
