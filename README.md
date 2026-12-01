@@ -255,3 +255,7 @@ Frage: Lernen RAgent-artige Netze in `SWelt` unter A (Ueberlebender) und B (Punk
 | B 8031 | 0,04 -> 0,42 | 1,2 -> 5,9 | 0,66 -> 0,18 (0,73 / 0,68) | 1,67 -> 1,42 |
 
 Befund: GAE hilft in allen 4 Netzen deutlich (Entropie faellt stetig statt zu stagnieren), die Teilaufgabe wird aber noch nicht zuverlaessig geloest (Streuung zwischen Seeds, B 8031 nur 0,42). Gewinnanteile der Teilwelt, nicht des vollen Lerntors; kleine Stichprobe (2 Seeds je Bedingung). Naechster Schritt (nicht getan): Lerntor v2 mit --gae.
+
+### S1 Versuch 3c: Lerntor v3 (`mac/auftrag.txt` = `selbst --s1-lerntor-v3 [--max N]`)
+
+Nach dem Phase-1-Erfolg mit GAE (Versuch 3b) zurueck zur vollen Welt: **exakt Lerntor v2** (gestufter Lehrplan 3 x 20000, A-P0/B-P0, gleiche Welt, Hyperparameter, Auswertung und Tor: Median A >= 0,30 UND B >= 0,30 UND |Delta| <= 0,05), aber mit **GAE(lambda 0,9)** im Akteur (`SAgent.gae`), NEUE Seeds 8040-8043, Cache `selbst/s1/lerntor-v3/cache/`, Ergebnis `selbst/s1/lerntor-v3.json`. Zusaetzlich im Training je Block (5000 Ep.): `nahrungsaufnahmenJeEpisode`, `aktionsentropieMittel_nat`. Implementierung: `SLerntor3` setzt `SLerntor2.v3`. Lauf auf dem Mac (Cloud nicht voll gerechnet); v2-Pfad unveraendert. `./run.sh repro` unveraendert a5c09f74...fb40.
