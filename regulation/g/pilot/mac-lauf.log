@@ -1,0 +1,39 @@
+Auftrag: regulation --g-pilot
+Git-Hash: edb60bfccc8da19231132e351b9e180346b2e97e (ungespeicherte Aenderungen!)
+Kerne gesamt: 12, genutzt (GARTEN_KERNE): 11
+Start: Mo. 30 Nov. 2026 19:22:51 CET
+Pruefsumme besitz/v2/kriterien.json: 75fd414e54c6064220bb9faf7459e03401d506e5f5dcefaa192e1e44cddd8d5f
+Haeppchen: 22 Netze fertig, 278 offen
+Haeppchen: 22 Netze fertig, 256 offen
+Haeppchen: 22 Netze fertig, 234 offen
+Haeppchen: 22 Netze fertig, 212 offen
+Haeppchen: 22 Netze fertig, 190 offen
+Haeppchen: 22 Netze fertig, 168 offen
+Haeppchen: 22 Netze fertig, 146 offen
+Haeppchen: 22 Netze fertig, 124 offen
+Haeppchen: 22 Netze fertig, 102 offen
+Haeppchen: 22 Netze fertig, 80 offen
+Haeppchen: 22 Netze fertig, 58 offen
+Haeppchen: 22 Netze fertig, 36 offen
+Haeppchen: 22 Netze fertig, 14 offen
+Haeppchen: 14 Netze fertig, 0 offen
+G-RW: Gewinnanteil 0,47 | Z-Median 0,91 [0,87; 0,99] | S_reg 0,0343 S_andere 0,0389 | Z gesperrt 1,12
+K-RW: Gewinnanteil 0,56 | Z-Median 1,15 [1,10; 1,23] | S_reg 0,0455 S_andere 0,0412
+Basis-RW: Gewinnanteil 0,56 | Z-Median 1,14 [1,05; 1,21] | S_reg 0,0520 S_andere 0,0442
+G-RZ: Gewinnanteil 0,44 | Z-Median 1,09 [1,06; 1,12] | S_reg 0,0684 S_andere 0,0621 | Z gesperrt 1,11
+K-RZ: Gewinnanteil 0,58 | Z-Median 1,24 [1,15; 1,27] | S_reg 0,0900 S_andere 0,0716
+Basis-RZ: Gewinnanteil 0,58 | Z-Median 1,21 [1,15; 1,27] | S_reg 0,0813 S_andere 0,0654
+G-RN: Gewinnanteil 0,35 | Z-Median 1,12 [1,08; 1,16] | S_reg 0,0670 S_andere 0,0620 | Z gesperrt 1,08
+K-RN: Gewinnanteil 0,53 | Z-Median 1,20 [1,13; 1,24] | S_reg 0,0874 S_andere 0,0706
+Basis-RN: Gewinnanteil 0,54 | Z-Median 1,19 [1,17; 1,22] | S_reg 0,0764 S_andere 0,0648
+G-RT: Gewinnanteil 0,39 | Z-Median 0,99 [0,97; 1,02] | S_reg 0,0229 S_andere 0,0229 | Z gesperrt 0,98
+K-RT: Gewinnanteil 0,56 | Z-Median 0,99 [0,96; 1,00] | S_reg 0,0216 S_andere 0,0219
+Basis-RT: Gewinnanteil 0,54 | Z-Median 0,99 [0,98; 1,01] | S_reg 0,0224 S_andere 0,0216
+G-RK0: Gewinnanteil 0,45 | Z-Median 0,99 [0,98; 1,02] | S_reg 0,0274 S_andere 0,0280 | Z gesperrt 1,01
+G-RU: Gewinnanteil 0,02 | Z-Median 0,99 [0,98; 1,00] | S_reg 0,0131 S_andere 0,0129 | Z gesperrt 0,99
+G-RF: Gewinnanteil 0,89 | Z-Median 2,41 [1,69; 2,73] | S_reg 0,0309 S_andere 0,0115 | Z gesperrt 2,34
+VORSCHLAEGE, nicht eingefroren: {"hinweis":"VORSCHLAEGE, nicht eingefroren","nullschwelleZ_95Perzentil_RK0undRU":1.0775005231256825,"powerTabelleBootstrap":[{"N":20,"power_gepaart_Wechselwirkung_RZ>RW_p<0,025":0.21,"power_gepaart_Wechselwirkung_RN>RW_p<0,025":0.285},{"N":30,"power_gepaart_Wechselwirkung_RZ>RW_p<0,025":0.36,"power_gepaart_Wechselwirkung_RN>RW_p<0,025":0.495},{"N":40,"power_gepaart_Wechselwirkung_RZ>RW_p<0,025":0.42,"power_gepaart_Wechselwirkung_RN>RW_p<0,025":0.66},{"N":50,"power_gepaart_Wechselwirkung_RZ>RW_p<0,025":0.61,"power_gepaart_Wechselwirkung_RN>RW_p<0,025":0.755},{"N":60,"power_gepaart_Wechselwirkung_RZ>RW_p<0,025":0.645,"power_gepaart_Wechselwirkung_RN>RW_p<0,025":0.86}]}
+VORSCHLAEGE, nicht eingefroren (Hauptpruefung Wechselwirkung, Holm): [{"pHolm":0.10117976404719056,"vergleich":"gepaart (Vorzeichen-Permutation, gleiche Seeds) e = (logZ_G - logZ_Basis)_RZ - (...)_RW > 0","p":0.09578084383123375},{"pHolm":0.10117976404719056,"vergleich":"gepaart (Vorzeichen-Permutation, gleiche Seeds) e = (logZ_G - logZ_Basis)_RN - (...)_RW > 0","p":0.05058988202359528}]
+VORSCHLAEGE, nicht eingefroren (Neben G > K, Holm): [{"pHolm":1.0,"vergleich":"log Z: G > K in RW","p":1.0},{"pHolm":1.0,"vergleich":"log Z: G > K in RZ","p":1.0},{"pHolm":1.0,"vergleich":"log Z: G > K in RN","p":0.9974005198960207},{"pHolm":0.9070185962807439,"vergleich":"log Z: G > K in RT","p":0.22675464907018597}]
+Ende: Di.  1 Dez. 2026 01:05:37 CET
+FERTIG
