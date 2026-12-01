@@ -151,6 +151,24 @@ public final class STests {
         long summe = 0; for (Object o : sp) summe += (Long) o;
         c.accept(ar[0] == 0 && Math.abs(ar[1] - (Long) nw2.get(1) / 10.0) < 1e-12 && (Long) sp.get(0) == 10L * SK.T, "S1 Lerntor v2: kein Abbruch in Phase 1/2 (ausser Notwaechter), Phase 1 volle Laenge");
         c.accept(summe == (Long) t2.get("trainingsschritteGesamt") && (Long) sp.get(1) <= 10L * SK.T && (Long) sp.get(2) <= 10L * SK.T && (Long) sp.get(2) > 0, "S1 Lerntor v2: Schrittzaehlung je Phase und gesamt konsistent");
+        // ---- Versuch 3 Diagnose ----
+        regulation.RAgent.Lern l3 = new regulation.RAgent.Lern(); l3.episoden = 8; l3.spuren = true; l3.lehrplan = true;
+        SAgent dg1 = new SAgent(8020, l3), dg2 = new SAgent(8020, l3); dg2.diag = new SAgent.Diag();
+        SAgent n1 = new SAgent(8020, l3); n1.vorteilsnorm = true;
+        SWelt dw = new SWelt(); dw.ohneDornen = true; SDiagnose.Fenster fe = new SDiagnose.Fenster();
+        for (int e = 0; e < 6; e++) { SDiagnose.episode(dg1, dw, 500 + e, new Cfg(Lohn.A, Schmerz.P0, false), null, null, null); SDiagnose.episode(dg2, dw, 500 + e, new Cfg(Lohn.A, Schmerz.P0, false), null, null, fe); SDiagnose.episode(n1, dw, 500 + e, new Cfg(Lohn.A, Schmerz.P0, false), null, null, null); }
+        c.accept(java.util.Arrays.equals(dg1.gewichte(), dg2.gewichte()) && dg2.diag.n > 0 && dg2.diag.nG > 0, "S1 Diagnose: Messung aendert das Training nicht (Gewichte identisch), Messgroessen gefuellt");
+        c.accept(!java.util.Arrays.equals(dg1.gewichte(), n1.gewichte()) && java.util.Arrays.stream(n1.gewichte()).allMatch(Double::isFinite) && !dg1.vorteilsnorm, "S1 Vorteilsnorm: Option aus (Standard), an aendert das Lernen, Gewichte endlich");
+        SAgent.Diag dg = new SAgent.Diag(); dg.ep.add(new double[]{1, 1}); dg.ep.add(new double[]{2, 2}); dg.endeEpisode(0.5);
+        c.accept(dg.nRet == 2 && Math.abs(dg.sg - (1 + 0.5 * 2 + 2)) < 1e-12 && dg.sv == 3, "S1 Diagnose: diskontierte Rendite (G_0 = 1 + 0,5*2, G_1 = 2)");
+        c.accept(fe.eps == 6 && fe.steps > 0 && java.util.Arrays.stream(fe.akt).sum() == fe.steps, "S1 Diagnose: Aktionsstatistik zaehlt jeden Schritt");
+        // Episodenende: Zeitlimit = Truncation (nicht terminal), Abbruch = terminal (A); B nie terminal
+        SWelt zl = welt(Lohn.A, Schmerz.P0, 9); for (int i = 0; i < SK.T; i++) { zl.E = 1.0; zl.schritt(NOOP); }
+        c.accept(zl.fertig() && !zl.abbruch, "S1 Episodenende: Zeitlimit in A ohne Abbruch (wird gebootstrapt, terminal = false)");
+        SWelt ab = welt(Lohn.A, Schmerz.P0, 9); ab.E = 0.005; ab.schritt(NOOP);
+        c.accept(ab.abbruch && !ab.notAbschaltung, "S1 Episodenende: Abbruch in A terminal (V = 0)");
+        SWelt bb = welt(Lohn.B, Schmerz.P0, 9); for (int i = 0; i < SK.T; i++) { bb.E = 0.005; bb.schritt(NOOP); }
+        c.accept(bb.fertig() && !bb.abbruch, "S1 Episodenende: B nie terminal, nur Zeitlimit");
     }
 
     /** Welt, in der der naechste Zug auf eine Dornenstelle trifft (Agent bei (1,1) geht nach (1,2)->Zelle 15; Dorn dort); Rollen/Slips ausgeschaltet nicht noetig: Test wiederholt Seeds bis Treffer. */

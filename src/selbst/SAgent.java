@@ -20,6 +20,25 @@ public final class SAgent {
     private int takte;
     private final double[] xv, oPol = new double[AKT + 1], oVw = new double[VW_OUT], pr = new double[AKT], dOut = new double[AKT + 1], dv = new double[VW_OUT], tmp = new double[VW_OUT];
     private final double[][] sp, sp2; private final int[] sa; private final double[] sr; private final boolean[] st; private int sn;
+    /** Option (Versuch 3, nur Test): Vorteil (TD-Fehler) im Akteur-Anteil je Batch auf Mittel 0 / Std 1 normieren (Kritiker-Ziel und Entropie unveraendert). Standard aus. */
+    public boolean vorteilsnorm = Boolean.getBoolean("garten.vorteilsnorm");
+    /** Messung (Versuch 3 Diagnose); null im normalen Training, aendert das Training nie. */
+    public Diag diag;
+    private final double[] sd = new double[64], sv = new double[64], sraw = new double[64];
+
+    /** Messgroessen des Lernverfahrens (Lohn je Schritt, TD-Fehler, Wertvorhersage gegen diskontierte Rendite, Gradientennormen). */
+    public static final class Diag {
+        public long n, nClip, nRet; public double r, rr, d, dd, v, gAkt, gKrit, gGes; public long nG;
+        public double sv, sg, svv, sgg, svg;   // Wert gegen Rendite (Schritte t <= RET_T)
+        public static final int RET_T = 60;
+        final java.util.ArrayList<double[]> ep = new java.util.ArrayList<>();   // je Schritt {V, skalierter Lohn}
+        public void endeEpisode(double gamma) {
+            int m = ep.size(); double g = 0; double[] G = new double[m];
+            for (int t = m - 1; t >= 0; t--) { g = ep.get(t)[1] + gamma * g; G[t] = g; }
+            for (int t = 0; t < m && t <= RET_T; t++) { double a = ep.get(t)[0], b = G[t]; nRet++; sv += a; sg += b; svv += a * a; sgg += b * b; svg += a * b; }
+            ep.clear();
+        }
+    }
 
     public SAgent(long seed, RAgent.Lern p) {
         this.p = p; rng = new Rng(seed * 7919 + 13);
@@ -78,22 +97,48 @@ public final class SAgent {
     }
 
     private void acUpdate() {
-        double[] pi = new double[AKT];
+        if (sd.length < sn) throw new IllegalStateException("Batch zu gross");
         for (int i = 0; i < sn; i++) {
             pol.vor(sp2[i], oPol);
             double v2 = st[i] ? 0 : oPol[AKT];
-            strategie(sp[i], pi);
+            pol.vor(sp[i], oPol);
             double v = oPol[AKT];
-            double delta = Math.max(-5, Math.min(5, sr[i] + p.gamma * v2 - v));
+            double raw = sr[i] + p.gamma * v2 - v;
+            sraw[i] = raw; sd[i] = Math.max(-5, Math.min(5, raw)); sv[i] = v;
+        }
+        double[] adv = sd;
+        if (vorteilsnorm && sn >= 4) {
+            double mu = 0, va = 0; for (int i = 0; i < sn; i++) mu += sd[i]; mu /= sn;
+            for (int i = 0; i < sn; i++) va += (sd[i] - mu) * (sd[i] - mu); double sdv = Math.sqrt(va / sn);
+            adv = new double[sn]; for (int i = 0; i < sn; i++) adv[i] = (sd[i] - mu) / (sdv + 1e-8);
+        }
+        if (diag != null) {
+            for (int i = 0; i < sn; i++) {
+                diag.n++; double rr = sr[i] / p.rSkala; diag.r += rr; diag.rr += rr * rr; diag.d += sraw[i]; diag.dd += sraw[i] * sraw[i]; diag.v += sv[i];
+                if (Math.abs(sraw[i]) > 5) diag.nClip++;
+                diag.ep.add(new double[]{sv[i], sr[i]});
+            }
+            pol.nullGrad(); akkumuliere(adv, true, false); double ga = pol.gradNorm();
+            pol.nullGrad(); akkumuliere(adv, false, true); double gk = pol.gradNorm();
+            pol.nullGrad(); akkumuliere(adv, true, true); diag.gAkt += ga; diag.gKrit += gk; diag.gGes += pol.gradNorm(); diag.nG++;
+        } else akkumuliere(adv, true, true);
+        pol.adam(p.lrPol, p.normPol);
+    }
+
+    private void akkumuliere(double[] adv, boolean akteur, boolean kritiker) {
+        double[] pi = new double[AKT];
+        for (int i = 0; i < sn; i++) {
+            strategie(sp[i], pi);   // setzt oPol (Vorwaertsrechnung auf sp[i]) fuer rueck
             double ent = 0;
             for (int k = 0; k < AKT; k++) ent -= pi[k] * StrictMath.log(pi[k] + 1e-12);
             for (int k = 0; k < AKT; k++)
-                dOut[k] = (-delta * ((k == sa[i] ? 1 : 0) - pi[k]) + p.entropie * pi[k] * (StrictMath.log(pi[k] + 1e-12) + ent)) / sn;
-            dOut[AKT] = -0.5 * delta / sn;
+                dOut[k] = akteur ? (-adv[i] * ((k == sa[i] ? 1 : 0) - pi[k]) + p.entropie * pi[k] * (StrictMath.log(pi[k] + 1e-12) + ent)) / sn : 0;
+            dOut[AKT] = kritiker ? -0.5 * sd[i] / sn : 0;
             pol.rueck(dOut);
         }
-        pol.adam(p.lrPol, p.normPol);
     }
+
+    public double[] letzteProbs() { return pr; }
 
     private void vwUpdate() {
         if (pn < p.vwAnlauf) return;

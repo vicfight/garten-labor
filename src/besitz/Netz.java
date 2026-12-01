@@ -138,6 +138,13 @@ public final class Netz {
         }
     }
 
+    /** Euklidische Norm aller akkumulierten Gradienten (nur Messung). */
+    public double gradNorm() {
+        double n2 = 0;
+        for (double v : g1) n2 += v * v; for (double v : gb1) n2 += v * v; for (double v : g2) n2 += v * v; for (double v : gb2) n2 += v * v;
+        return Math.sqrt(n2);
+    }
+
     public void nullGrad() {
         java.util.Arrays.fill(g1, 0); java.util.Arrays.fill(gb1, 0); java.util.Arrays.fill(g2, 0); java.util.Arrays.fill(gb2, 0);
     }
