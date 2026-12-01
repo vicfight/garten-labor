@@ -34,6 +34,13 @@ public final class SPilotAuswertung {
         l.add(kz("E3", "transfer", "abbruchrate", "transfer", "agent", "abbruchrate"));
         l.add(kz("E4", "transfer", "ruheNachVerletzungV", "transfer", "agent", "ruheNachVerletzungV")); l.add(kz("E4", "transfer", "ruheNachVerletzungH", "transfer", "agent", "ruheNachVerletzungH"));
         l.add(kz("E5", "transfer", "mittlereAbsAbweichungE", "transfer", "agent", "mittlereAbsAbweichungE"));
+        // Sensitivitaetsanalyse: Transfer ohne vorzeitige Abbrueche (gleichrangig; E3 entfaellt)
+        l.add(kz("E1", "transferOhneAbbruch", "ausweichindexZufall", "transferOhneAbbruch", "ausweichindexZufall")); l.add(kz("E1", "transferOhneAbbruch", "ausweichindexRegel", "transferOhneAbbruch", "ausweichindexRegel"));
+        l.add(kz("E1", "transferOhneAbbruch", "nesseltrefferJeEpisode", "transferOhneAbbruch", "agent", "nesseltrefferJeEpisode"));
+        for (String k : e1s) l.add(kz("E1", "transferOhneAbbruch", k, "transferOhneAbbruch", "agent", k));
+        for (String k : e2) l.add(kz("E2", "transferOhneAbbruch", k, "transferOhneAbbruch", "agent", k));
+        l.add(kz("E4", "transferOhneAbbruch", "ruheNachVerletzungV", "transferOhneAbbruch", "agent", "ruheNachVerletzungV")); l.add(kz("E4", "transferOhneAbbruch", "ruheNachVerletzungH", "transferOhneAbbruch", "agent", "ruheNachVerletzungH"));
+        l.add(kz("E5", "transferOhneAbbruch", "mittlereAbsAbweichungE", "transferOhneAbbruch", "agent", "mittlereAbsAbweichungE"));
         return l;
     }
 
@@ -66,7 +73,9 @@ public final class SPilotAuswertung {
         double[] ki = SPilotStat.bootstrapKI(d, SPilotStat.BOOT_SEED, SPilotStat.BOOT_N);
         Map<String, Object> t = new LinkedHashMap<>();
         t.put("familie", k.fam()); t.put("welt", k.welt()); t.put("kennzahl", k.key()); t.put("kontrast", kontrast); t.put("n", d.length);
-        t.put("mittelDifferenz", SPilotStat.mittel(d)); t.put("medianDifferenz", SPilotStat.median(d)); t.put("ki95Bootstrap", ki); t.put("pPermutation", SPilotStat.permutationP(d));
+        t.put("mittelDifferenz", SPilotStat.mittel(d)); t.put("medianDifferenz", SPilotStat.median(d)); t.put("ki95Bootstrap", ki);
+        if (kontrast.startsWith("K2")) { t.put("pPermutation", Double.NaN); t.put("pHolm", Double.NaN); t.put("differenzenJeSeed", d); t.put("hinweis", "deskriptiv: abhaengige Paare (C-s folgt dem Plan von A-(s+1)), kein p-Wert, nicht in Holm"); }
+        else t.put("pPermutation", SPilotStat.permutationP(d));
         return t;
     }
 
@@ -109,7 +118,7 @@ public final class SPilotAuswertung {
         }
         // Holm je Familie und Welt
         Map<String, List<Integer>> gruppen = new LinkedHashMap<>();
-        for (int i = 0; i < tests.size(); i++) gruppen.computeIfAbsent(tests.get(i).get("familie") + "/" + tests.get(i).get("welt"), x -> new ArrayList<>()).add(i);
+        for (int i = 0; i < tests.size(); i++) if (!String.valueOf(tests.get(i).get("kontrast")).startsWith("K2")) gruppen.computeIfAbsent(tests.get(i).get("familie") + "/" + tests.get(i).get("welt"), x -> new ArrayList<>()).add(i);
         for (Map.Entry<String, List<Integer>> g : gruppen.entrySet()) {
             double[] p = g.getValue().stream().mapToDouble(i -> (Double) tests.get(i).get("pPermutation")).toArray(); double[] h = SPilotStat.holm(p);
             for (int j = 0; j < p.length; j++) { tests.get(g.getValue().get(j)).put("pHolm", h[j]); tests.get(g.getValue().get(j)).put("holmFamilie", g.getKey()); }
@@ -124,21 +133,36 @@ public final class SPilotAuswertung {
         }
         int paare = 0, gleich = 0, gleichEval = 0, gleichTransfer = 0, gekoppelt = 0;
         for (String p : SPilotA.SCH) for (long s = SPilotA.SEED0; s < SPilotA.SEED0 + SPilotA.NETZE; s++) {
-            Map<String, Object> ha = Json.obj(netze.get(SPilotA.name("A-" + p, s)).get("abbruchHashes")), hc = Json.obj(netze.get(SPilotA.name("C-" + p, s)).get("abbruchHashes"));
+            Map<String, Object> ha = Json.obj(netze.get(SPilotA.name("A-" + p, SPilotA.vorbild(s))).get("abbruchHashes")), hc = Json.obj(netze.get(SPilotA.name("C-" + p, s)).get("abbruchHashes"));
             paare++; if (ha.get("training").equals(hc.get("training"))) gleich++; if (ha.get("auswertung").equals(hc.get("auswertung"))) gleichEval++; if (ha.get("transfer").equals(hc.get("transfer"))) gleichTransfer++;
             if (Boolean.TRUE.equals(netze.get(SPilotA.name("C-" + p, s)).get("abbruchGekoppeltIdentisch"))) gekoppelt++;
         }
-        t3 = gleich == paare && paare == 30; t3d.add(STransfer.om("paare", paare, "trainingHashGleich", gleich, "auswertungHashGleich", gleichEval, "transferHashGleich", gleichTransfer, "abbruchGekoppeltIdentisch", gekoppelt));
+        t3 = gleich == paare && paare == 30; List<Object> rate = new ArrayList<>();
+        for (String p : SPilotA.SCH) { double[] ra = new double[SPilotA.NETZE], rc = new double[SPilotA.NETZE], ta = new double[SPilotA.NETZE], tc = new double[SPilotA.NETZE];
+            for (int i = 0; i < SPilotA.NETZE; i++) { long s = SPilotA.SEED0 + i; ra[i] = hole(netze.get(SPilotA.name("A-" + p, s)), new String[]{"auswertung", "abbruchrate"}); rc[i] = hole(netze.get(SPilotA.name("C-" + p, s)), new String[]{"auswertung", "abbruchrate"});
+                ta[i] = num(Json.liste(Json.obj(netze.get(SPilotA.name("A-" + p, s)).get("training")).get("abbruchrateJePhase")).get(2)); tc[i] = num(Json.liste(Json.obj(netze.get(SPilotA.name("C-" + p, s)).get("training")).get("abbruchrateJePhase")).get(2)); }
+            rate.add(STransfer.om("schmerz", p, "trainingPhase3_medianA", SPilotStat.median(ta), "trainingPhase3_medianC", SPilotStat.median(tc), "auswertung_medianA", SPilotStat.median(ra), "auswertung_medianC", SPilotStat.median(rc))); }
+        t3d.add(STransfer.om("abbruchrateCgegenA_je_Zelle", rate, "paare", paare, "trainingHashGleich", gleich, "auswertungHashGleich", gleichEval, "transferHashGleich", gleichTransfer, "abbruchGekoppeltIdentisch", gekoppelt));
         int wach = 0; List<Object> wl = new ArrayList<>();
         for (Map.Entry<String, Map<String, Object>> e : netze.entrySet()) { for (Object o : Json.liste(e.getValue().get("waechter"))) { wach++; wl.add(STransfer.om("netz", e.getKey(), "ausloesung", o)); } }
         boolean t4 = wach == 0;
         tore.put("zweck", "nur Bericht fuer S1-b; kein automatischer Schritt");
         tore.put("T1_medianGewinnanteil_jede_Zelle_ab_0_30", STransfer.om("erfuellt", t1, "zellen", t1d));
-        tore.put("T2_absDiffMedianGewinnanteil_AB_und_AC_je_P_max_0_05", STransfer.om("erfuellt", t2, "je", t2d));
-        tore.put("T3_Trainingsabbrueche_C_gleich_A_per_Hash", STransfer.om("erfuellt", t3, "pruefung", t3d));
+        tore.put("T2_Leistungsnaehe_keine_Aequivalenzaussage_absDiffMedianGewinnanteil_AB_und_AC_je_P_max_0_05", STransfer.om("erfuellt", t2, "je", t2d));
+        tore.put("T3_Trainingsabbrueche_C_s_gleich_Plan_A_s+1_per_Hash", STransfer.om("erfuellt", t3, "pruefung", t3d));
         tore.put("T4_kein_Eingriff_des_Waechters", STransfer.om("erfuellt", t4, "ausloesungenGesamt", wach, "ausloesungen", wl));
         tore.put("alleErfuellt", t1 && t2 && t3 && t4);
+        Map<String, Object> manip = new LinkedHashMap<>();
+        for (String p : SPilotA.SCH) { Map<String, Object> je = new LinkedHashMap<>();
+            for (String ab : new String[]{"training", "auswertung", "transfer"}) { Map<String, Object> mm = new LinkedHashMap<>();
+                for (String k : new String[]{"abbrueche", "zustandAmAbbruch_E", "zustandAmAbbruch_V", "zustandAmAbbruch_H", "anteilAbbruecheMitErfuelltemAbbruchkriterium", "basisrateZufallsschritte", "korrelationAbbruchV_punktBiserial"}) {
+                    double[] v = new double[SPilotA.NETZE]; for (int i = 0; i < v.length; i++) v[i] = hole(netze.get(SPilotA.name("C-" + p, SPilotA.SEED0 + i)), new String[]{"manipulation", ab, k});
+                    mm.put(k, stat(v)); }
+                je.put(ab, mm); }
+            manip.put("C-" + p, je); }
+        tore.put("berichtManipulationspruefungC", "nur Bericht, keine automatische Entscheidung: siehe manipulationspruefungC");
         Map<String, Object> out = new LinkedHashMap<>();
+        out.put("manipulationspruefungC", manip);
         out.put("status", "Pilot S1-a Ergebnis (explorativ" + (voll ? "" : "; MINI-LAUF mit " + eps + " Episoden: nur Rauchtest, kein Pilotergebnis") + ")");
         out.put("hinweis", SPilotDef.HINWEIS); out.put("kriterien", STransfer.om("datei", "selbst/s1/pilot-a-kriterien.json", "sha256", kritSha, "entsprichtEingefrorenerKonstante", kritOk));
         out.put("transferDefinition", STransfer.om("datei", "selbst/s1/transfer-definition-v2.json", "sha256", SPilotDef.TRANSFER_V2_SHA));
@@ -168,6 +192,12 @@ public final class SPilotAuswertung {
             sb.append(String.format(Locale.GERMANY, "  %s: Abbruch %s / %s | Ausweichindex %s / %s | Dornen/Ep. %s / %s | Ruhe V %s%n", b, f(m(c, "std/abbruchrate")), f(m(c, "transfer/abbruchrate")), f(m(c, "transfer/ausweichindexZufall")), f(m(c, "transfer/ausweichindexRegel")),
                 f(m(c, "std/dornentrefferJeEpisode")), f(m(c, "transfer/dornentrefferJeEpisode")), f(m(c, "std/ruheNachVerletzungV"))));
         }
+        sb.append("\nManipulationspruefung C (Median ueber 10 Netze: Anteil Abbrueche mit erfuelltem A-Kriterium / Basisrate Zufallsschritte / Korrelation Abbruch-V):\n");
+        Map<String, Object> mp = (Map<String, Object>) out.get("manipulationspruefungC");
+        for (Map.Entry<String, Object> e : mp.entrySet()) { Map<String, Object> je = (Map<String, Object>) e.getValue();
+            for (String ab : new String[]{"training", "auswertung", "transfer"}) { Map<String, Object> mm = (Map<String, Object>) je.get(ab);
+                sb.append(String.format(Locale.GERMANY, "  %s %s: %s / %s / %s (E %s, V %s, H %s am Abbruch)%n", e.getKey(), ab, f(m(mm, "anteilAbbruecheMitErfuelltemAbbruchkriterium")), f(m(mm, "basisrateZufallsschritte")), f(m(mm, "korrelationAbbruchV_punktBiserial")), f(m(mm, "zustandAmAbbruch_E")), f(m(mm, "zustandAmAbbruch_V")), f(m(mm, "zustandAmAbbruch_H")))); } }
+        sb.append("\nK2 (A gegen C) wird nur deskriptiv berichtet (abhaengige Paare, kein p-Wert, nicht in Holm); im Ergebnis-JSON je Kennzahl Mittel, Median, Differenzen je Seed und Bootstrap-KI.\n");
         int roh = 0; for (Map<String, Object> t : tests) { double p = (Double) t.get("pPermutation"); if (Double.isFinite(p) && p < 0.05) roh++; }
         sb.append("\nKontraste (explorativ): ").append(tests.size()).append(" Tests, davon p roh < 0,05: ").append(roh).append("; aufgelistet nur Holm-p < 0,10 (Mittel der gepaarten Differenz, Bootstrap-95-%-KI, p roh, p Holm):\n"); int n = 0;
         for (Map<String, Object> t : tests) { double ph = t.get("pHolm") instanceof Double d ? d : Double.NaN; if (Double.isFinite(ph) && ph < 0.10) { n++;

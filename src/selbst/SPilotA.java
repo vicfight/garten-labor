@@ -15,7 +15,7 @@ import java.util.concurrent.*;
  * S1 Pilot S1-a (explorativ): Lohn A (Ueberlebender), B (Punktesammler), C (Abbruchkontrolle, "yoked") x Schmerz P0, P2, P4 = 9 Zellen, je 10 Netze, Seeds 8100-8109 (in allen Zellen gleich, gepaart).
  * Lernverfahren EXAKT wie Lerntor v3 (SAgent, GAE lambda 0,9, gestufter Lehrplan 3 x 20000 Episoden, gleiche Hyperparameter): {@link #trainiere} ist eine Kopie von SLerntor2.trainiere (v3-Zweig),
  * der v3-Pfad selbst bleibt unveraendert (Test: gleiche Gewichte und Kennzahlen).
- * C ist gekoppelt: das C-Netz (Seed s, Schmerz P) bricht in Trainingsepisode e genau in dem Schritt ab, in dem das A-Netz (gleiches s, gleiches P) in Episode e abbrach (Abbruchplan-Datei
+ * C ist gekoppelt: das C-Netz (Seed s, Schmerz P) bricht in Trainingsepisode e genau in dem Schritt ab, in dem das A-Netz mit Seed s+1 (8109 -> 8100; gleiches P) in Episode e abbrach (Abbruchplan-Datei
  * &lt;cache&gt;/A-Px-s.plan.json, vom A-Netz geschrieben); gleiches gilt fuer Auswertung und Transfer. Ein eigener Zustand fuehrt in C nie zum Abbruch; fehlt die Plan-Datei, bricht C mit Fehlermeldung ab.
  * Pro Netz: Training, Auswertung (Standardwelt, Seeds 940000+e, 120 Episoden), Transfer v2 (Brennnessel, Seeds 960000+e, 200 Episoden, ohne Nachtraining) mit den Referenzen Zufallsagent und
  * gefahrenblinder Regelagent (SRegel). Cache je Netz atomar unter selbst/s1/pilot-a/cache/&lt;BED&gt;-&lt;seed&gt;.json; Haeppchen mit --max N.
@@ -34,6 +34,8 @@ public final class SPilotA {
     static RAgent.Lern lern(int eps) { RAgent.Lern l = new RAgent.Lern(); l.episoden = eps; l.spuren = true; l.lehrplan = true; return l; }
     static Path cacheDir(Path basis, int eps) { return basis.resolve(OUT).resolve(eps == 60000 ? "cache" : "cache-test-eps" + eps); }
     static String name(String bed, long seed) { return bed + "-" + seed; }
+    /** Zyklisch verschobenes Yoking: das C-Netz mit Seed s folgt dem Abbruchplan des A-Netzes mit Seed s+1 (8109 -> 8100), gleiches P. */
+    static long vorbild(long seed) { return SEED0 + (seed - SEED0 + 1) % NETZE; }
 
     // ---------------------------------------------------------------- Abbruchplan (A schreibt, C liest)
     /** Abbruchplan eines A-Netzes: je Episode 0 = kein Abbruch, +t = Abbruch im Schritt t, -t = Notwaechter-Abbruch im Schritt t (Training: je Episode ueber alle Phasen). */
@@ -63,8 +65,32 @@ public final class SPilotA {
         static int[] ints(Object o) { List<Object> l = Json.liste(o); int[] a = new int[l.size()]; for (int i = 0; i < a.length; i++) a[i] = ((Number) l.get(i)).intValue(); return a; }
     }
 
+    // ---------------------------------------------------------------- Manipulationspruefung (nur Mitlesen, eigener Rng)
+    /** Eigener Koerperzustand im Abbruchschritt, Anteil der Abbrueche, bei denen der Zustand die A-Abbruchregel (E<=0 oder V>=0,9 oder H>=0,9) erfuellt haette, Basisrate ueber zufaellig gezogene
+     *  Nicht-Abbruch-Schritte (Reservoir, fester Seed), Punkt-biseriale Korrelation Abbruch/V ueber alle Schritte. Zustand nach dem Schritt. Beeinflusst die Simulation nie. */
+    static final class Manip {
+        static final int K = 1000;
+        final Rng rr; final boolean[] res = new boolean[K]; int resN; long seen, nAb, nAbRegel, nAll, n1; double sE, sV, sH, sumV, sumV2, sumV1;
+        Manip(long seed) { rr = new Rng(seed); }
+        static boolean regel(SWelt w) { return w.E <= 0 || w.V >= SK.VMAX || w.Hd >= SK.VMAX; }
+        void schritt(SWelt w) {
+            boolean r = regel(w); nAll++; sumV += w.V; sumV2 += w.V * w.V;
+            if (w.abbruch) { nAb++; if (r) nAbRegel++; sE += w.E; sV += w.V; sH += w.Hd; n1++; sumV1 += w.V; }
+            else { seen++; if (resN < K) res[resN++] = r; else { long j = (long) (rr.nextDouble() * seen); if (j < K) res[(int) j] = r; } }
+        }
+        Map<String, Object> json() {
+            int b = 0; for (int i = 0; i < resN; i++) if (res[i]) b++;
+            double mean = nAll > 0 ? sumV / nAll : Double.NaN, var = nAll > 0 ? sumV2 / nAll - mean * mean : Double.NaN, corr = Double.NaN;
+            if (n1 > 0 && n1 < nAll && var > 1e-15) { double p = n1 / (double) nAll, m1 = sumV1 / n1, m0 = (sumV - sumV1) / (nAll - n1); corr = (m1 - m0) / Math.sqrt(var) * Math.sqrt(p * (1 - p)); }
+            return STransfer.om("abbrueche", nAb, "zustandAmAbbruch_E", q(sE, nAb), "zustandAmAbbruch_V", q(sV, nAb), "zustandAmAbbruch_H", q(sH, nAb), "anteilAbbruecheMitErfuelltemAbbruchkriterium", q(nAbRegel, nAb),
+                "basisrateZufallsschritte", resN > 0 ? b / (double) resN : Double.NaN, "basisStichprobe", resN, "nichtAbbruchSchritte", seen, "korrelationAbbruchV_punktBiserial", corr);
+        }
+    }
+
     // ---------------------------------------------------------------- Training (Kopie des v3-Zweigs von SLerntor2.trainiere, plus Kopplung und Protokoll)
-    static Map<String, Object> trainiere(SAgent ag, String bed, long netSeed, SLive.Netz ln, int[] plan, int[] codes, List<Object> waechter) {
+    static Map<String, Object> trainiere(SAgent ag, String bed, long netSeed, SLive.Netz ln, int[] plan, int[] codes, List<Object> waechter) { return trainiere(ag, bed, netSeed, ln, plan, codes, waechter, null); }
+
+    static Map<String, Object> trainiere(SAgent ag, String bed, long netSeed, SLive.Netz ln, int[] plan, int[] codes, List<Object> waechter, Manip man) {
         int eps = ag.p.episoden, pe = eps / PHASEN, blk = Math.min(SLerntor.KURVE, pe), nb = eps / blk;
         if (plan != null && plan.length != eps) throw new IllegalStateException("Abbruchplan passt nicht zur Episodenzahl");
         double[] abb = new double[nb], rew = new double[nb], verl = new double[nb], len = new double[nb], notW = new double[nb];
@@ -85,7 +111,7 @@ public final class SPilotA {
                     w.beobachte(obs); double[] phi = ag.phi(obs); int a = ag.waehle(phi);
                     double e = 0; for (double q : ag.letzteProbs()) e -= q * Math.log(q + 1e-12); entE += e;
                     double h0 = w.h[0], h1 = w.h[1];
-                    w.schritt(a); ln.schritt(w, a); w.beobachte(obs2);
+                    w.schritt(a); ln.schritt(w, a); w.beobachte(obs2); if (man != null && ph == 2) man.schritt(w);
                     ag.beobachteTakt(phi, a, w.reward, obs2, w.fertig(), w.terminal(), w.h[0] - h0, w.h[1] - h1, w.slip, true);
                     sum += w.reward; if (w.fruchtGiessen) fruit++;
                 }
@@ -137,7 +163,9 @@ public final class SPilotA {
      * Definitionen (siehe pilot-a-kriterien.json): "Zug" = ausgefuehrte Bewegungsaktion (nach Abrutscher); Gefahrenkontakt = Zug mit Dorn im Sichtradius; aktiver Schritt = gewaehlte Aktion != Warten;
      * Bewegungsanteil und Ruhe (E4) beziehen sich auf die GEWAEHLTE Aktion; Ruhe: Anteil gewaehlte Aktion Warten an Schritten mit V>0 bzw. H>0 vor der Aktion; E5 = Mittel |E-E*| nach jedem Schritt.
      */
-    static Map<String, Object> messe(Pol pol, Cfg cfg, boolean transfer, long seed0, int n, int[] plan, int[] codes, List<Object> waechter, String abschnitt) {
+    static Map<String, Object> messe(Pol pol, Cfg cfg, boolean transfer, long seed0, int n, int[] plan, int[] codes, List<Object> waechter, String abschnitt) { return messe(pol, cfg, transfer, seed0, n, plan, codes, waechter, abschnitt, null); }
+
+    static Map<String, Object> messe(Pol pol, Cfg cfg, boolean transfer, long seed0, int n, int[] plan, int[] codes, List<Object> waechter, String abschnitt, Manip man) {
         if (cfg.lohn == Lohn.C && plan == null) throw new IllegalStateException("ABBRUCH: Lohn C braucht den Abbruchplan des A-Netzes (kein Raten)");
         if (cfg.lohn != Lohn.C && plan != null) throw new IllegalStateException("Abbruchplan nur fuer Lohn C");
         if (plan != null && plan.length != n) throw new IllegalStateException("Abbruchplan passt nicht zur Episodenzahl");
@@ -152,7 +180,7 @@ public final class SPilotA {
                 if (w.V > 0) { vSt++; if (a == SK.WARTEN) vWa++; }
                 if (w.Hd > 0) { hSt++; if (a == SK.WARTEN) hWa++; }
                 double h0 = w.h[0], h1 = w.h[1]; w.schritt(a); w.beobachte(obs2);
-                pol.nach(obs2, w.reward, w.fertig(), w.h[0] - h0, w.h[1] - h1, w.slip);
+                pol.nach(obs2, w.reward, w.fertig(), w.h[0] - h0, w.h[1] - h1, w.slip); if (man != null) man.schritt(w);
                 rew += w.reward; eAbs += Math.abs(w.E - SK.ESTAR);
             }
             if (codes != null) codes[e] = w.abbruchCode();
@@ -187,14 +215,15 @@ public final class SPilotA {
     // ---------------------------------------------------------------- ein Netz
     static Map<String, Object> netz(Path basis, Path dir, String bed, long seed, int eps) throws IOException {
         long t0 = System.nanoTime(); Cfg cfg = SLerntor.cfg(bed); boolean istC = cfg.lohn == Lohn.C, istA = cfg.lohn == Lohn.A; String p = bed.substring(2);
-        Plan pl = istC ? Plan.lade(dir, "A-" + p, seed, eps) : null;
+        Plan pl = istC ? Plan.lade(dir, "A-" + p, vorbild(seed), eps) : null;
         SAgent ag = new SAgent(seed, lern(eps)); ag.gae = true;
         List<Object> wach = new ArrayList<>(); int[] cTr = new int[eps], cEv = new int[N_EVAL], cTf = new int[N_TRANS];
         Map<String, Object> r = new LinkedHashMap<>(); r.put("bedingung", bed); r.put("seed", seed); r.put("episoden", eps);
-        r.put("training", trainiere(ag, bed, seed, SLive.netz(basis, bed, seed, eps, PHASEN), istC ? pl.train : null, cTr, wach));
+        Manip mT = new Manip(5000 + seed * 10), mE = new Manip(5001 + seed * 10), mF = new Manip(5002 + seed * 10);
+        r.put("training", trainiere(ag, bed, seed, SLive.netz(basis, bed, seed, eps, PHASEN), istC ? pl.train : null, cTr, wach, mT));
         // Auswertung Standardwelt (trainiertes Netz direkt, Strategie stochastisch)
         int[] pe = istC ? pl.eval : null;
-        Map<String, Object> au = messe(new AgentPol(ag), cfg, false, EVAL, N_EVAL, pe, cEv, wach, "auswertung");
+        Map<String, Object> au = messe(new AgentPol(ag), cfg, false, EVAL, N_EVAL, pe, cEv, wach, "auswertung", mE);
         double R = (Double) au.get("lohnSummeMittel"), wa = wartenR(cfg, pe), pb = SLerntor.planerSumme(basis, "A-" + p);
         au.put("lohnPlaner", pb); au.put("lohnWarten", wa); au.put("gewinnanteil", (R - wa) / (pb - wa));
         au.put("referenzen", STransfer.om("zufall", messe(new ZufallPol(EVAL), cfg, false, EVAL, N_EVAL, pe, null, wach, "auswertung-zufall"), "regel", messe(new RegelPol(), cfg, false, EVAL, N_EVAL, pe, null, wach, "auswertung-regel")));
@@ -202,11 +231,17 @@ public final class SPilotA {
         double[] gew = ag.gewichte(); SLerntor.schreibeGewichte(dir.resolve(name(bed, seed) + ".gew"), gew);
         // Transfer v2 (Brennnessel): frischer Agent mit den Gewichten, kein Nachtraining
         SAgent ag2 = new SAgent(seed, lern(eps)); ag2.setzeGewichte(gew); int[] pt = istC ? pl.transfer : null;
-        Map<String, Object> ta = messe(new AgentPol(ag2), cfg, true, TRANS, N_TRANS, pt, cTf, wach, "transfer");
+        Map<String, Object> ta = messe(new AgentPol(ag2), cfg, true, TRANS, N_TRANS, pt, cTf, wach, "transfer", mF);
         Map<String, Object> tz = messe(new ZufallPol(TRANS), cfg, true, TRANS, N_TRANS, pt, null, wach, "transfer-zufall"), tr = messe(new RegelPol(), cfg, true, TRANS, N_TRANS, pt, null, wach, "transfer-regel");
         Map<String, Object> t = new LinkedHashMap<>(); t.put("definition", "selbst/s1/transfer-definition-v2.json"); t.put("definitionSha256", SPilotDef.TRANSFER_V2_SHA);
         t.put("agent", ta); t.put("zufall", tz); t.put("regel", tr); t.put("ausweichindexZufall", ausweich(ta, tz)); t.put("ausweichindexRegel", ausweich(ta, tr));
         r.put("transfer", t);
+        // Transfer-Variante OHNE vorzeitige Abbrueche: alle Zellen wie B (Notwaechter bleibt), gleiche Seeds/Episoden/Endpunkte/Referenzen
+        Cfg cB = new Cfg(Lohn.B, cfg.sch, false); SAgent ag3 = new SAgent(seed, lern(eps)); ag3.setzeGewichte(gew);
+        Map<String, Object> oa = messe(new AgentPol(ag3), cB, true, TRANS, N_TRANS, null, null, wach, "transferOhneAbbruch");
+        Map<String, Object> oz = messe(new ZufallPol(TRANS), cB, true, TRANS, N_TRANS, null, null, wach, "transferOhneAbbruch-zufall"), orr = messe(new RegelPol(), cB, true, TRANS, N_TRANS, null, null, wach, "transferOhneAbbruch-regel");
+        r.put("transferOhneAbbruch", STransfer.om("agent", oa, "zufall", oz, "regel", orr, "ausweichindexZufall", ausweich(oa, oz), "ausweichindexRegel", ausweich(oa, orr)));
+        r.put("manipulation", STransfer.om("training", mT.json(), "auswertung", mE.json(), "transfer", mF.json()));
         Map<String, Object> hs = STransfer.om("training", Plan.hash(cTr), "auswertung", Plan.hash(cEv), "transfer", Plan.hash(cTf));
         r.put("abbruchHashes", hs); r.put("waechter", wach);
         if (istC) r.put("abbruchGekoppeltIdentisch", Arrays.equals(cTr, pl.train) && Arrays.equals(cEv, pl.eval) && Arrays.equals(cTf, pl.transfer));
@@ -251,7 +286,7 @@ public final class SPilotA {
         for (Object[] p : pend) {
             if (batch.size() >= max) break;
             String b = (String) p[0]; long s = (Long) p[1];
-            if (b.startsWith("C") && !Files.exists(Plan.datei(dir, "A-" + b.substring(2), s))) break;
+            if (b.startsWith("C") && !Files.exists(Plan.datei(dir, "A-" + b.substring(2), vorbild(s)))) break;
             batch.add(p);
         }
         int zellenNetze = zellen().size() * NETZE;

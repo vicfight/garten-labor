@@ -234,10 +234,19 @@ public final class STests {
         boolean keinB = true; for (int x : cb) keinB &= x == 0;
         c.accept(java.util.Arrays.equals(ca, cc) && SPilotA.Plan.hash(ca).equals(SPilotA.Plan.hash(cc)) && nAbb > 0 && wa.isEmpty(), "S1 Pilot Yoking Training: C-Abbruchcodes exakt gleich dem A-Plan (Hash gleich), A bricht ab (" + nAbb + " von 60), kein Waechter");
         c.accept(keinB && !java.util.Arrays.equals(pa.gewichte(), pb.gewichte()) && !java.util.Arrays.equals(pb.gewichte(), pc.gewichte()), "S1 Pilot: B bricht nie ab und lernt anders als A und C (Abbruch/Terminal wirkt)");
-        // BEFUND: gleicher Seed -> gleiche Anfangsgewichte, Welten und Agentenzufall; C bricht an A-Schritten ab, die in C aus identischer Trajektorie stammen. Ohne V-/H-Abbrueche (P2: Dornen harmlos) bleibt C-P2 bitgleich zu A-P2.
+        // BEFUND (Korrektur: zyklisch verschobenes Yoking): C-s mit Plan von A-(s+1) ist NICHT gewichtsgleich zu A-s; der C-Abbruch kommt nie aus dem eigenen Zustand.
+        SAgent s1a = new SAgent(8101, lm); s1a.gae = true; int[] c1a = new int[60]; SPilotA.trainiere(s1a, "A-P0", 8101, SLive.AUS, null, c1a, wa);
+        SAgent s0c = new SAgent(8100, lm); s0c.gae = true; int[] c0c = new int[60]; SPilotA.trainiere(s0c, "C-P0", 8100, SLive.AUS, c1a, c0c, wa);
+        c.accept(SPilotA.vorbild(8100) == 8101 && SPilotA.vorbild(8109) == 8100 && java.util.Arrays.equals(c0c, c1a) && !java.util.Arrays.equals(pa.gewichte(), s0c.gewichte()) && !java.util.Arrays.equals(ca, c0c), "S1 Pilot BEFUND: C-s folgt dem Plan von A-(s+1) (8109 -> 8100), ist in P0 nicht gewichtsgleich zu A-s, Abbruch exakt nach Fremdplan");
         SAgent q2a = new SAgent(8100, lm); q2a.gae = true; int[] c2a = new int[60]; SPilotA.trainiere(q2a, "A-P2", 8100, SLive.AUS, null, c2a, wa);
-        SAgent q2c = new SAgent(8100, lm); q2c.gae = true; int[] c2c = new int[60]; SPilotA.trainiere(q2c, "C-P2", 8100, SLive.AUS, c2a, c2c, wa);
-        c.accept(java.util.Arrays.equals(q2a.gewichte(), q2c.gewichte()) && java.util.Arrays.equals(c2a, c2c), "S1 Pilot BEFUND: bei gleichem Seed ist C-P2 gewichtsgleich zu A-P2 (nur V-/H-Abbrueche koennen A und C trennen) - siehe Bericht");
+        SAgent q2b = new SAgent(8101, lm); q2b.gae = true; int[] c2b = new int[60]; SPilotA.trainiere(q2b, "A-P2", 8101, SLive.AUS, null, c2b, wa);
+        SAgent q2c = new SAgent(8100, lm); q2c.gae = true; int[] c2c = new int[60]; SPilotA.trainiere(q2c, "C-P2", 8100, SLive.AUS, c2b, c2c, wa);
+        c.accept(java.util.Arrays.equals(c2c, c2b) && !java.util.Arrays.equals(q2a.gewichte(), q2c.gewichte()), "S1 Pilot BEFUND: auch in P2 ist C-s mit Fremdplan nicht gleich A-s (vorher bei gleichem Seed bitgleich)");
+        // Phasen 1-2 (ohne Abbruch): A, B, C mit gleichem Seed verlaufen identisch (beabsichtigt)
+        SAgent f1 = new SAgent(8100, SPilotA.lern(30)), f2 = new SAgent(8100, SPilotA.lern(30)); f1.gae = true; f2.gae = true; int[] ph1 = new int[30];
+        SPilotA.trainiere(f1, "A-P0", 8100, SLive.AUS, null, ph1, wa); SPilotA.trainiere(f2, "B-P0", 8100, SLive.AUS, null, new int[30], wa);
+        boolean fruehGleich = true; for (int i = 0; i < 20; i++) fruehGleich &= ph1[i] == 0;
+        c.accept(fruehGleich, "S1 Pilot: Phasen 1-2 ohne Abbruch (A wie B)");
         // C ohne Plan -> klarer Fehler, kein Raten
         boolean fehlerOk = false; try { SPilotA.messe(new Skript(6), new Cfg(Lohn.C, Schmerz.P0, false), false, 940000L, 3, null, null, new java.util.ArrayList<>(), "t"); } catch (IllegalStateException e) { fehlerOk = e.getMessage().contains("Abbruchplan"); }
         boolean fehlt2 = false; try { SPilotA.Plan.lade(java.nio.file.Files.createTempDirectory("garten-plan-test"), "A-P0", 8100, 60); } catch (IllegalStateException e) { fehlt2 = e.getMessage().contains("fehlt"); } catch (java.io.IOException e) { fehlt2 = false; }
@@ -286,6 +295,18 @@ public final class STests {
         // Nesseltrefferrate: Transfer-Welt, Skript laeuft nur Richtung Nord -> Rate je Zug im Radius = Treffer/Zuege
         Map<String, Object> mt = SPilotA.messe(new Skript(0, 1, 2, 3), bP0, true, 960000L, 40, null, null, new java.util.ArrayList<>(), "t");
         c.accept((Double) mt.get("zuegeMitNesselJeEpisode") > 0 && gleich((Double) mt.get("nesselTrefferrateJeZug"), (Double) mt.get("nesseltrefferJeEpisode") / (Double) mt.get("zuegeMitNesselJeEpisode")) && (Double) mt.get("nesseltrefferJeEpisode") > 0, "S1 Pilot Endpunkte: Nesseltrefferrate = Treffer / Zuege im Nessel-Radius (Transfer)");
+        // ---- Manipulationspruefung (Handbeispiel): C-Welt mit Plan 3 und gesundem Zustand: Abbruch ohne erfuelltes A-Kriterium ----
+        SWelt mw2 = welt(Lohn.C, Schmerz.P0, 51); mw2.yokedCode = 3; SPilotA.Manip mp = new SPilotA.Manip(1);
+        while (!mw2.fertig()) { mw2.schritt(SK.WARTEN); mp.schritt(mw2); }
+        Map<String, Object> mj = mp.json();
+        c.accept(((Number) mj.get("abbrueche")).longValue() == 1 && gleich((Double) mj.get("anteilAbbruecheMitErfuelltemAbbruchkriterium"), 0) && gleich((Double) mj.get("basisrateZufallsschritte"), 0) && (Long) mj.get("nichtAbbruchSchritte") == 2L && ((Double) mj.get("zustandAmAbbruch_E")) > 0.3,
+            "S1 Pilot Manipulationspruefung: Abbruch bei gesundem Zustand erfuellt das A-Kriterium nicht, Basisrate und Zaehler korrekt");
+        SWelt mw3 = welt(Lohn.C, Schmerz.P0, 51); mw3.yokedCode = 2; SPilotA.Manip mq = new SPilotA.Manip(1); mw3.E = 0.0; mw3.schritt(SK.WARTEN); mq.schritt(mw3); mw3.schritt(SK.WARTEN); mq.schritt(mw3);
+        c.accept(gleich((Double) mq.json().get("anteilAbbruecheMitErfuelltemAbbruchkriterium"), 1) && gleich((Double) mq.json().get("basisrateZufallsschritte"), 1), "S1 Pilot Manipulationspruefung: E=0 am Abbruch zaehlt als erfuelltes Kriterium (Anteil 1, Basis 1)");
+        // Punkt-biseriale Korrelation an Handwerten: V = 0,1 auf 3 Nicht-Abbruch-Schritten, V = 0,9 am Abbruchschritt -> r = 1
+        SPilotA.Manip mr = new SPilotA.Manip(2); SWelt kw2 = welt(Lohn.B, Schmerz.P0, 52);
+        for (int i = 0; i < 3; i++) { kw2.V = 0.1; kw2.abbruch = false; mr.schritt(kw2); } kw2.V = 0.9; kw2.abbruch = true; mr.schritt(kw2);
+        c.accept(Math.abs((Double) mr.json().get("korrelationAbbruchV_punktBiserial") - 1.0) < 1e-9, "S1 Pilot Manipulationspruefung: Punkt-biseriale Korrelation an Handwerten (r = 1)");
         // ---- Permutation, Holm, Bootstrap ----
         c.accept(gleich(SPilotStat.permutationP(new double[]{1, 2, 3}), 0.25) && gleich(SPilotStat.permutationP(new double[]{1, 1}), 0.5) && gleich(SPilotStat.permutationP(new double[]{-1, -2, -3}), 0.25) && gleich(SPilotStat.permutationP(new double[]{1, -1}), 1.0)
             && gleich(SPilotStat.permutationP(new double[]{1, 2, -1}), 6 / 8.0) && gleich(SPilotStat.permutationP(new double[]{0, 0, 0}), 1.0), "S1 Pilot Permutation: exakte Vorzeichenpermutation an Handbeispielen ({1,2,3}: 2/8; {1,1}: 2/4; {1,2,-1}: 6/8)");
@@ -328,18 +349,23 @@ public final class STests {
             java.nio.file.Path d0 = java.nio.file.Files.createTempDirectory("garten-pilot-ohne"), d1 = java.nio.file.Files.createTempDirectory("garten-pilot-live"), ld = java.nio.file.Files.createTempDirectory("garten-pilot-ld");
             java.nio.file.Path basis = java.nio.file.Paths.get(".");
             Map<String, Object> o1 = null, o2 = null, o3 = null, o4 = null;
-            o1 = SPilotA.netz(basis, d0, "A-P0", 8100, 30); o2 = SPilotA.netz(basis, d0, "C-P0", 8100, 30);
+            Map<String, Object> o0 = SPilotA.netz(basis, d0, "A-P0", 8101, 30); o0.remove("sek"); o1 = SPilotA.netz(basis, d0, "A-P0", 8100, 30); o2 = SPilotA.netz(basis, d0, "C-P0", 8100, 30);
             SLive.testModus(true, ld, 10, 20);
-            o3 = SPilotA.netz(basis, d1, "A-P0", 8100, 30); o4 = SPilotA.netz(basis, d1, "C-P0", 8100, 30);
+            Map<String, Object> o0b = SPilotA.netz(basis, d1, "A-P0", 8101, 30); o0b.remove("sek"); o3 = SPilotA.netz(basis, d1, "A-P0", 8100, 30); o4 = SPilotA.netz(basis, d1, "C-P0", 8100, 30);
             SLive.auftrag(90, 88); SLive.ende(); Map<String, Object> st = util.Json.obj(util.Json.lies(java.nio.file.Files.readString(ld.resolve("status.json"), java.nio.charset.StandardCharsets.UTF_8)));
             SLive.testModus(false, ld, 500, 2000);
             o1.remove("sek"); o2.remove("sek"); o3.remove("sek"); o4.remove("sek");
             boolean bit = util.Json.schreibe(o1).equals(util.Json.schreibe(o3)) && util.Json.schreibe(o2).equals(util.Json.schreibe(o4));
-            for (String f : new String[]{"A-P0-8100.gew", "C-P0-8100.gew", "A-P0-8100.plan.json"}) bit &= java.util.Arrays.equals(java.nio.file.Files.readAllBytes(d0.resolve(f)), java.nio.file.Files.readAllBytes(d1.resolve(f)));
+            for (String f : new String[]{"A-P0-8100.gew", "C-P0-8100.gew", "A-P0-8100.plan.json", "A-P0-8101.plan.json"}) bit &= java.util.Arrays.equals(java.nio.file.Files.readAllBytes(d0.resolve(f)), java.nio.file.Files.readAllBytes(d1.resolve(f)));
             c.accept(bit, "S1 Pilot: Mini-Pilot (A-P0 und gekoppeltes C-P0) mit und ohne Live-Ansicht bitgleich (Ergebnisse, Gewichte, Abbruchplan)");
+            // Manipulationspruefung und abbruchfreier Transfer im Mini-Netz
+            Map<String, Object> mC = util.Json.obj(o2.get("manipulation")), mTr = util.Json.obj(mC.get("training")), mTf = util.Json.obj(mC.get("transfer")), tOhne = util.Json.obj(o2.get("transferOhneAbbruch"));
+            double aTf = (Double) util.Json.obj(util.Json.obj(o2.get("transfer")).get("agent")).get("abbruchrate");
+            c.accept(mTr.containsKey("anteilAbbruecheMitErfuelltemAbbruchkriterium") && mTf.containsKey("korrelationAbbruchV_punktBiserial") && ((Number) mTf.get("abbrueche")).longValue() > 0 && util.Json.obj(tOhne.get("agent")).get("abbruchrate").equals(0.0) && util.Json.obj(tOhne.get("zufall")).get("abbruchrate").equals(0.0) && util.Json.obj(tOhne.get("regel")).get("abbruchrate").equals(0.0) && aTf > 0,
+                "S1 Pilot: Mini-C hat Manipulationspruefung (Zustand am Abbruch, Anteil, Basisrate, Korrelation) und abbruchfreien Transfer (Agent, Zufall, Regel ohne Abbruch)");
             java.util.List<Object> nl = util.Json.liste(st.get("netze")); java.util.Set<String> bn = new java.util.HashSet<>(); for (Object o : nl) bn.add((String) util.Json.obj(o).get("bedingung"));
             c.accept(bn.contains("A-P0") && bn.contains("C-P0"), "S1 Pilot Live: Bedingungsnamen A-P0/C-P0 erscheinen in status.json");
-            c.accept(Boolean.TRUE.equals(o2.get("abbruchGekoppeltIdentisch")) && util.Json.obj(o2.get("abbruchHashes")).equals(util.Json.obj(o1.get("abbruchHashes"))), "S1 Pilot: Mini-C hat in Training, Auswertung und Transfer dieselben Abbruchhashes wie Mini-A");
+            c.accept(Boolean.TRUE.equals(o2.get("abbruchGekoppeltIdentisch")) && util.Json.obj(o2.get("abbruchHashes")).equals(util.Json.obj(o0.get("abbruchHashes"))), "S1 Pilot: Mini-C-8100 hat in Training, Auswertung und Transfer dieselben Abbruchhashes wie Mini-A-8101 (Fremdplan)");
         } catch (java.io.IOException e) { c.accept(false, "S1 Pilot Mini: " + e); SLive.testModus(false, java.nio.file.Paths.get("."), 500, 2000); }
     }
 
