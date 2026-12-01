@@ -1,0 +1,17 @@
+Auftrag: selbst --s1-lerntor
+Git-Hash: edb60bfccc8da19231132e351b9e180346b2e97e (ungespeicherte Aenderungen!)
+Kerne gesamt: 12, genutzt (GARTEN_KERNE): 11
+Start: Di.  1 Dez. 2026 06:25:34 CET
+Pruefsumme besitz/v2/kriterien.json: 75fd414e54c6064220bb9faf7459e03401d506e5f5dcefaa192e1e44cddd8d5f
+Haeppchen: 8 Netze fertig, 0 offen
+A-P0 Netz 8000: Gewinnanteil 0,141 | Z 0,74 (S_reg 0,0433, S_andere 0,0588) | Abbruch Auswertung 0,858 | Verl./Ep. 0,92, Dauer 38,6 | 233 s
+A-P0 Netz 8001: Gewinnanteil 0,106 | Z 0,79 (S_reg 0,0358, S_andere 0,0456) | Abbruch Auswertung 0,933 | Verl./Ep. 0,82, Dauer 41,2 | 238 s
+A-P0 Netz 8002: Gewinnanteil 0,068 | Z 0,94 (S_reg 0,0327, S_andere 0,0347) | Abbruch Auswertung 0,942 | Verl./Ep. 0,55, Dauer 20,6 | 241 s
+A-P0 Netz 8003: Gewinnanteil 0,283 | Z 0,85 (S_reg 0,0388, S_andere 0,0458) | Abbruch Auswertung 0,758 | Verl./Ep. 0,68, Dauer 41,7 | 241 s
+B-P0 Netz 8000: Gewinnanteil 0,194 | Z 0,96 (S_reg 0,0398, S_andere 0,0414) | Abbruch Auswertung 0,000 | Verl./Ep. 0,96, Dauer 42,6 | 360 s
+B-P0 Netz 8001: Gewinnanteil -0,008 | Z 1,04 (S_reg 0,0367, S_andere 0,0353) | Abbruch Auswertung 0,000 | Verl./Ep. 0,91, Dauer 36,4 | 355 s
+B-P0 Netz 8002: Gewinnanteil 0,034 | Z 0,97 (S_reg 0,0383, S_andere 0,0395) | Abbruch Auswertung 0,000 | Verl./Ep. 0,78, Dauer 20,4 | 351 s
+B-P0 Netz 8003: Gewinnanteil 0,022 | Z 0,93 (S_reg 0,0230, S_andere 0,0249) | Abbruch Auswertung 0,000 | Verl./Ep. 0,94, Dauer 28,0 | 352 s
+Median Gewinnanteil A 0,124, B 0,028, |Differenz| 0,096 -> Lerntor NICHT BESTANDEN
+Ende: Di.  1 Dez. 2026 06:31:35 CET
+FERTIG
