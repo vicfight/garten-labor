@@ -112,21 +112,21 @@ input[type=range]{width:100%;accent-color:var(--blue)}
   <div id="blick" class="blick"></div>
   <div class="hinweis" id="blickHinweis">Grundlage: fertig geübte Netze (Prüfrunden nach dem Training, 120 Runden je Netz). Jedes Symbol steht für 5 % der Prüfrunden.</div>
 
-  <h2>Zwischenstand der These</h2>
+  <h2 id="theseTitel">Zwischenstand der These</h2>
   <section class="these" aria-label="Zwischenstand der These">
-    <div class="sub" style="margin-bottom:8px"><b style="color:var(--text)">These (Pilot S1-a):</b> Der Überlebende lernt sich besser zu schützen als der Punktesammler, und er überträgt das auf eine Gefahr, die er nie gesehen hat (Brennnessel).</div>
+    <div class="sub" id="theseKopf" style="margin-bottom:8px"><b style="color:var(--text)">These (Pilot S1-a):</b> Der Überlebende lernt sich besser zu schützen als der Punktesammler, und er überträgt das auf eine Gefahr, die er nie gesehen hat (Brennnessel).</div>
     <div id="theseUrteil"></div>
     <div id="theseTab"></div>
-    <div class="hinweis">Gerechnet mit den vorab eingefrorenen Messgrößen und dem eingefrorenen Test (gepaarter Vorzeichen-Permutationstest über die Netz-Seeds), aber nur über die Paare, die schon fertig sind. <b>Das ist ein Zwischenstand, keine Auswertung</b>: Holm-Korrektur und Abschlussbewertung kommen erst nach dem Lauf, und der Lauf wird wegen dieser Anzeige weder verlängert noch abgebrochen. „Wahrscheinlichkeit“ = Wahrscheinlichkeit, dass der Überlebende in der Mehrzahl der Netze besser ist (Beta-Verteilung mit flachem Vorwissen über die Zahl der gewonnenen Paare). Sie sagt nichts über Erleben oder Bewusstsein. Der Vergleich mit der Abbruchkontrolle wird laut Plan nur beschreibend gezeigt (abhängige Paare).</div>
+    <div class="hinweis" id="theseHinweis">Gerechnet mit den vorab eingefrorenen Messgrößen und dem eingefrorenen Test (gepaarter Vorzeichen-Permutationstest über die Netz-Seeds), aber nur über die Paare, die schon fertig sind. <b>Das ist ein Zwischenstand, keine Auswertung</b>: Holm-Korrektur und Abschlussbewertung kommen erst nach dem Lauf, und der Lauf wird wegen dieser Anzeige weder verlängert noch abgebrochen. „Wahrscheinlichkeit“ = Wahrscheinlichkeit, dass der Überlebende in der Mehrzahl der Netze besser ist (Beta-Verteilung mit flachem Vorwissen über die Zahl der gewonnenen Paare). Sie sagt nichts über Erleben oder Bewusstsein. Der Vergleich mit der Abbruchkontrolle wird laut Plan nur beschreibend gezeigt (abhängige Paare).</div>
   </section>
 
-  <h2>Trend: Überlebender · Punktesammler · Abbruchkontrolle</h2>
+  <h2 id="trendTitel">Trend: Überlebender · Punktesammler · Abbruchkontrolle</h2>
   <section class="trend" aria-label="Trend nach Bedingung">
     <div class="tleg">
       <label>Schmerzbedingung <select id="tFilter"><option value="">alle</option><option value="P0">P0 · Verletzung ohne Signal</option><option value="P2">P2 · Dornen harmlos</option><option value="P4">P4 · Signal ohne Strafe</option></select></label>
       <span><i style="background:#7fd1a0"></i>Überlebender <b id="tnA">0</b></span>
       <span><i style="background:#e6b866"></i>Punktesammler <b id="tnB">0</b></span>
-      <span><i style="background:#92aed1"></i>Abbruchkontrolle <b id="tnC">0</b></span>
+      <span><i style="background:#92aed1"></i><span id="cName">Abbruchkontrolle</span> <b id="tnC">0</b></span>
       <span>Linie = Mittelwert der Netze, Band = kleinstes bis größtes Netz</span>
     </div>
     <div class="trendgrid" id="trendgrid"></div>
@@ -176,6 +176,21 @@ function schmerzName(n){var p=String(n.bedingung||"").split("-")[1]; return PSCH
 var PHASEN3 = ["Üben ohne Gefahr","Dornen kommen dazu","Ernstfall"];
 var AKT = ["geht nach oben","geht nach rechts","geht nach unten","geht nach links","gießt","tut nichts","ruht sich aus (Bein heilt)"];
 var status = null, letzterErfolg = 0, ersterErfolg = false;
+// Versuch 4 (Auftrag "selbst --s1-versuch4"): andere Namen, andere These-Box; S1-a-Laeufe bleiben unveraendert
+var V4 = false;
+var V4_HINWEIS = 'Gerechnet mit den vorab eingefrorenen Hauptprüfungen von Versuch 4 (gepaarte exakte Vorzeichenpermutation über die Netz-Seeds, einseitig) und der eingefrorenen Verteilungsregel (Sonde nur „in der Verteilung“, wenn ihr Bereich in allen schon fertigen Bedingungen des Schmerzes mindestens 1 % der Schritte belegt), aber nur über die Paare, die schon fertig sind. <b>Das ist ein Zwischenstand, keine Auswertung</b>: Holm-Korrektur über die drei Prüfungen, Tore T1–T4 und Abschlussbewertung kommen erst nach dem Lauf, und der Lauf wird wegen dieser Anzeige weder verlängert noch abgebrochen. „Wahrscheinlichkeit“ = Wahrscheinlichkeit, dass die Richtung der These in der Mehrzahl der Netze gilt (Beta-Verteilung mit flachem Vorwissen über die Zahl der gewonnenen Paare). Es handelt sich um funktionalen Schmerz und funktionale Selbstregulation; die Seite sagt nichts über Erleben oder Bewusstsein.';
+function setupV4(){
+  V4 = true;
+  BED.C.name="Abbruchkontrolle (Zeit)"; BED.C.text="Die Runde endet nach einer Zufallsuhr: Abbruchzeitpunkte werden aus der Zeitverteilung der Überlebenden-Netze desselben Schmerzes gezogen, völlig unabhängig vom Zustand des Gärtners.";
+  PSCH.P1="Schmerz mit Strafe"; PSCH.P4="Schmerz ohne Strafe (Signal informativ)";
+  $("cName").textContent="Abbruchkontrolle (Zeit)";
+  $("trendTitel").textContent="Trend: Überlebender · Punktesammler · Abbruchkontrolle (Zeit)";
+  $("tFilter").innerHTML='<option value="">alle</option><option value="P0">P0 · Verletzung ohne Signal</option><option value="P1">P1 · Schmerz mit Strafe</option><option value="P4">P4 · Signal ohne Strafe</option>';
+  $("theseTitel").textContent="Zwischenstand der Hauptprüfungen (Versuch 4)";
+  $("theseKopf").innerHTML='<b style="color:var(--text)">Hauptprüfungen (Pilot Versuch 4):</b> <b>H4a</b> Der Überlebende wägt in Sondenzuständen besser ab als der Punktesammler (Entscheidungsverlust A &lt; B, P0). <b>H4b1</b> Schmerz mit Strafe senkt bei A die Folgestiche nach dem ersten Nesselstich (P1 &lt; P0). <b>H4b2</b> Schon der aversive Anteil zählt (P1 &lt; P4).';
+  $("theseHinweis").innerHTML=V4_HINWEIS;
+}
+
 
 function $(id){return document.getElementById(id);}
 function el(tag, cls, text){var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e;}
@@ -206,6 +221,7 @@ function keinStatus(){
 var kartenCache = {};
 function zeige(){
   var s=status, netze=(s.netze||[]);
+  if(!V4 && /s1-versuch4(\s|$)/.test(String(s.auftrag||""))) setupV4();
   $("auftrag").textContent=s.auftrag||"–"; $("start").textContent=fmtStart(s.start);
   var alter=(Date.now()-(s.zeitstempelMs||Date.now()))/1000;
   $("alter").textContent = s.zeitstempelMs ? "vor "+fmtZeit(Math.max(0,alter)) : "–";
@@ -325,7 +341,7 @@ function zeichneTrend(o,G,key,proz,e0){
     var pfeil = d==null? "–" : (rel<0.02? "→ stabil" : (d>0? "↑ steigt" : "↓ fällt"));
     zeilen.push([b,last.s.m,last.ep,last.s.k,d,pfeil]);
   });
-  var name={A:"Überlebender",B:"Punktesammler",C:"Abbruchkontrolle"};
+  var name={A:BED.A.name,B:BED.B.name,C:BED.C.name};
   var h='<tr><th>Gruppe</th><th>aktuell (Mittel)</th><th>bei Durchgang</th><th>Netze</th><th>Trend</th></tr>';
   zeilen.forEach(function(z){ h+='<tr><td style="color:'+farbe[z[0]]+'">'+name[z[0]]+'</td><td><b>'+(proz? f(z[1]*100,1)+" %" : f(z[1]))+'</b></td><td>'+z[2].toLocaleString("de-DE")+'</td><td>'+z[3]+'</td><td>'+z[5]+(z[4]!=null? ' ('+(z[4]>0?"+":"")+(proz? f(z[4]*100,1)+" Pp" : f(z[4]))+')' : '')+'</td></tr>'; });
   o.tab.innerHTML=h;
@@ -385,6 +401,7 @@ function binomGE(n,a){ // P(Bin(n,0.5) >= a)
 function probMehrheit(w,l){ var a=1+w,b=1+l; return 1-binomGE(a+b-1,a); }
 function paare(gegen,filt,fn){ var A=ergListe("A",filt), d=[]; A.forEach(function(ja){ var sb=ja.bedingung.replace(/^A/,gegen); var jb=ERG[sb+"-"+ja.seed]; if(!jb) return; var x=fn(ja), y=fn(jb); if(x==null||y==null) return; d.push(x-y); }); return d; }
 function theseZeigen(){
+  if(V4){ theseZeigenV4(); return; }
   var filt=$("tFilter").value, Ps=filt?[filt]:["P0","P2","P4"], h='<table class="thtab"><tr><th>Messgröße · Schmerz</th><th>Paare</th><th>Überlebender − Punktesammler (Median)</th><th>Überl. besser in</th><th>Wahrscheinlichkeit</th><th>p (exakt)</th><th>Überl. − Abbruchkontr. (beschreibend)</th></tr>';
   var haupt=[];
   EP.forEach(function(e,ei){ Ps.forEach(function(P){
@@ -403,6 +420,39 @@ function theseZeigen(){
   var kl = n<6? "offen" : (pr>=0.9? "pro" : (pr<=0.1? "contra" : "offen"));
   var txt = n<6? "Zu wenige Paare für eine Richtung (mindestens 6)" : (kl==="pro"? "Zwischenstand spricht für die These" : (kl==="contra"? "Zwischenstand spricht gegen die These" : "Zwischenstand: noch offen"));
   u.innerHTML='<span class="urteil '+kl+'">'+txt+' · Hauptmaß '+f(pr*100,0)+' %</span> <span class="sub">('+n+' fertige Paare über '+haupt.length+' Schmerzbedingung'+(haupt.length>1?'en':'')+')</span>';
+}
+// ---------- Versuch 4: Hauptprüfungen live über fertige Paare ----------
+function permPE(d,kleiner){ var n=d.length; if(!n||n>24) return null; var obs=0,sk=0; d.forEach(function(x){obs+=x; sk+=Math.abs(x);}); var tol=1e-9*Math.max(1e-300,sk), c=0, N=1<<n;
+  for(var m=0;m<N;m++){ var s=0; for(var i=0;i<n;i++) s+=(m>>i&1)?-d[i]:d[i]; if(kleiner? s<=obs+tol : s>=obs-tol) c++; } return c/N; }
+function vBinJ(v){ var k=[0.15,0.45,0.75], b=0; while(b<k.length && v>=k[b]) b++; return b; }
+function inDistV4(P){ // Bereiche (E-Bin x V-Bin), die in allen schon vertretenen Bedingungen des Schmerzes >= 1 % der Schritte belegen
+  var ok=[]; for(var i=0;i<7;i++){ ok.push([true,true,true,true]); } var zellen=0;
+  ["A","B","C"].forEach(function(b){ var L=ergListe(b,P); if(!L.length) return; zellen++; var sum=[],tot=0; for(var i=0;i<7;i++) sum.push([0,0,0,0]);
+    L.forEach(function(j){ var z=j.auswertung.belegung&&j.auswertung.belegung.zaehler_Ebin_x_Vbin; if(!z) return; for(var i=0;i<7;i++) for(var k=0;k<4;k++){ sum[i][k]+=z[i][k]; tot+=z[i][k]; } });
+    for(var i=0;i<7;i++) for(var k=0;k<4;k++) if(!tot || sum[i][k]/tot<0.01) ok[i][k]=false; });
+  return zellen? ok : null; }
+function verlustNetz(j,ok){ var a=j.teilA&&j.teilA.L_bedingungsPlaner; if(!a||!ok) return null; var s=0,n=0;
+  for(var c=0;c<16;c++) for(var ei=0;ei<7;ei++) for(var vi=0;vi<2;vi++) for(var di=0;di<2;di++){ var i=((c*7+ei)*2+vi)*2+di; if(ok[ei][vBinJ(vi?0.6:0.3)] && a[i]!=null){ s+=a[i]; n++; } }
+  return n? s/n : null; }
+function fsNetz(j){ var x=j.transfer&&j.transfer.folgestichRelativZufall; return x==null?null:x; }
+function paareV4(fn,lohn1,P1,lohn2,P2){ var A=ergListe(lohn1,P1), d=[]; A.forEach(function(ja){ var jb=ERG[lohn2+"-"+P2+"-"+ja.seed]; if(!jb) return; var x=fn(ja), y=fn(jb,1); if(x==null||y==null) return; d.push(x-y); }); return d; }
+function theseZeigenV4(){
+  var ok0=inDistV4("P0");
+  var H=[["H4a Entscheidungsverlust, Überlebender − Punktesammler (P0, in der Verteilung)", function(){ var A=ergListe("A","P0"), d=[]; A.forEach(function(ja){ var jb=ERG["B-P0-"+ja.seed]; if(!jb) return; var x=verlustNetz(ja,ok0), y=verlustNetz(jb,ok0); if(x==null||y==null) return; d.push(x-y); }); return d; }],
+         ["H4b1 Folgestich-Rate (relativ Zufall), Überlebender P1 − P0", function(){ var d=[]; ergListe("A","P1").forEach(function(ja){ var jb=ERG["A-P0-"+ja.seed]; if(!jb) return; var x=fsNetz(ja), y=fsNetz(jb); if(x==null||y==null) return; d.push(x-y); }); return d; }],
+         ["H4b2 Folgestich-Rate (relativ Zufall), Überlebender P1 − P4", function(){ var d=[]; ergListe("A","P1").forEach(function(ja){ var jb=ERG["A-P4-"+ja.seed]; if(!jb) return; var x=fsNetz(ja), y=fsNetz(jb); if(x==null||y==null) return; d.push(x-y); }); return d; }]];
+  var h='<table class="thtab"><tr><th>Hauptprüfung (These: Differenz &lt; 0)</th><th>Paare</th><th>Differenz (Median)</th><th>These gilt in</th><th>Wahrscheinlichkeit</th><th>p (exakt, einseitig)</th></tr>', n=0, prs=0, any=false;
+  var med=function(a){ if(!a.length) return null; var s=a.slice().sort(function(x,y){return x-y;}); var m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; };
+  H.forEach(function(e){ var d=e[1](); var w=0,l=0; d.forEach(function(x){ if(x<0) w++; else if(x>0) l++; });
+    var pr=d.length? probMehrheit(w,l):null, pp=d.length? permPE(d,true):null; if(d.length){ any=true; n+=d.length; prs+=pr*d.length; }
+    var col = pr==null? "var(--faint)" : (pr>=0.9? "var(--ok)" : (pr<=0.1? "var(--warn)" : "var(--b)"));
+    h+='<tr><td>'+e[0]+'</td><td>'+d.length+'</td><td><b>'+f(med(d),3)+'</b></td><td>'+(d.length? w+" von "+d.length : "–")+'</td><td>'+(pr==null?"–":'<span class="wbar"><i style="width:'+(pr*100).toFixed(0)+'%;background:'+col+'"></i></span><b>'+f(pr*100,0)+' %</b>')+'</td><td>'+(pp==null?"–":f(pp,3))+'</td></tr>'; });
+  h+='</table>'; $("theseTab").innerHTML=h;
+  var u=$("theseUrteil");
+  if(!any){ u.innerHTML='<span class="urteil offen">noch keine fertigen Paare</span> <span class="sub">Die Punktesammler rechnen abwechselnd mit den Überlebenden; die Abbruchkontrolle kommt je Schmerzbedingung danach.</span>'; return; }
+  var pr2=prs/n, kl = n<6? "offen" : (pr2>=0.9? "pro" : (pr2<=0.1? "contra" : "offen"));
+  var txt = n<6? "Zu wenige Paare für eine Richtung (mindestens 6)" : (kl==="pro"? "Zwischenstand spricht für die Thesen" : (kl==="contra"? "Zwischenstand spricht gegen die Thesen" : "Zwischenstand: noch offen"));
+  u.innerHTML='<span class="urteil '+kl+'">'+txt+' · Zwischenstand, keine Auswertung · '+f(pr2*100,0)+' %</span> <span class="sub">('+n+' fertige Paare über die drei Prüfungen)</span>';
 }
 $("tFilter").addEventListener("change",function(){ blickZeigen(); theseZeigen(); });
 holeErgebnisse();

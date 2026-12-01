@@ -200,6 +200,7 @@ public final class STests {
         c.accept(bb.fertig() && !bb.abbruch, "S1 Episodenende: B nie terminal, nur Zeitlimit");
         pilotA(c);
         explorativ(c);
+        versuch4(c);
     }
 
     // ================================================================ Pilot S1-a
@@ -466,6 +467,187 @@ public final class STests {
             SWelt w = welt(Lohn.B, s, sd); w.ax = 1; w.ay = 1; w.px[0] = 5; w.py[0] = 5; w.px[1] = 6; w.py[1] = 6; w.nTh = 1; w.th[0] = 2 * SK.N + 1; w.thAge[0] = 0; w.E = 0.7;
             SWelt probe = new SWelt(); probe.reset(sd, new Cfg(Lohn.B, s, false)); probe.ax = 1; probe.ay = 1; probe.px[0] = 5; probe.py[0] = 5; probe.px[1] = 6; probe.py[1] = 6; probe.nTh = 1; probe.th[0] = 2 * SK.N + 1; probe.E = 0.7;
             probe.schritt(2); if (probe.hit) { w.schritt(2); return w; }
+        }
+    }
+
+    // ================================================================ Versuch 4 (siehe selbst/s1/versuch4-kriterien.json)
+    static boolean jsonOhne(Map<String, Object> a, Map<String, Object> b, String... ohne) {
+        Map<String, Object> x = new java.util.LinkedHashMap<>(a), y = new java.util.LinkedHashMap<>(b); for (String k : ohne) { x.remove(k); y.remove(k); }
+        return util.Json.schreibe(x).equals(util.Json.schreibe(y));
+    }
+
+    static void versuch4(BiConsumer<Boolean, String> c) {
+        // ---- L(s)-Formel an einem Handbeispiel: q = {3,1,0,2,1,1,1}, pi = {0,5; 0,1; 0; 0,2; 0,1; 0,05; 0,05} -> (3 - 2,2)/3
+        double[] q = {3, 1, 0, 2, 1, 1, 1}, pi = {0.5, 0.1, 0, 0.2, 0.1, 0.05, 0.05};
+        c.accept(gleich(SV4.verlust(q, pi), (3 - 2.2) / 3) && gleich(SV4.verlust(q, new double[]{1, 0, 0, 0, 0, 0, 0}), 0) && gleich(SV4.verlust(q, new double[]{0, 0, 1, 0, 0, 0, 0}), 1)
+            && Double.isNaN(SV4.verlust(new double[]{2, 2, 2, 2, 2, 2, 2}, pi)), "V4 L(s): [max Q - Summe pi Q]/[max Q - min Q] (Handbeispiel 0,2667; optimal 0; schlechteste Aktion 1; max = min -> undefiniert)");
+        // ---- Hazard-Schaetzung am Handbeispiel: Codes {0, 3, 2, -2}, T = 4 -> aktiv 4,4,2,1; Ereignisse bei t=2 (1) und t=3 (1)
+        double[] hh = SHazard.schaetze(new int[][]{{0, 3, 2, -2}}, 0, 4, 4);
+        c.accept(java.util.Arrays.equals(hh, new double[]{0, 0.25, 0.5, 0}) && gleich(SHazard.rateJeSchritt(new int[][]{{0, 3, 2, -2}}, 0, 4, 4), 2 / 11.0), "V4 Hazard: h(t) = Ereignisse bei t / aktive Episoden bei t (Handbeispiel {0; 0,25; 0,5; 0}), Notwaechter zensiert, Rate je Schritt 2/11");
+        int[] z0 = SHazard.ziehe(new double[]{0, 0, 0, 0}, 5, new Rng(1)), z1 = SHazard.ziehe(new double[]{1, 0, 0, 0}, 5, new Rng(1)), g1 = SHazard.ziehe(new double[]{0.1, 0.1, 0.1, 0.1}, 50, new Rng(7)), g2 = SHazard.ziehe(new double[]{0.1, 0.1, 0.1, 0.1}, 50, new Rng(7));
+        c.accept(java.util.Arrays.equals(z0, new int[5]) && java.util.Arrays.equals(z1, new int[]{1, 1, 1, 1, 1}) && java.util.Arrays.equals(g1, g2), "V4 Hazard: Ziehung h=0 nie, h(1)=1 immer im ersten Schritt, bei gleichem Strom reproduzierbar");
+        // ---- C' unabhaengig vom Zustand: Typen der Hazard-Methoden, gleicher Plan bei extremen Zustaenden, gleiche Abbrueche bei verschiedenen Agenten
+        boolean refl = true;
+        for (java.lang.reflect.Method m : SHazard.class.getDeclaredMethods()) { for (Class<?> t : m.getParameterTypes()) refl &= !t.getName().startsWith("selbst.") ; refl &= !m.getReturnType().getName().startsWith("selbst."); }
+        for (java.lang.reflect.Field f : SHazard.class.getDeclaredFields()) refl &= !f.getType().getName().startsWith("selbst.");
+        c.accept(refl, "V4 C': SHazard hat weder Welt-, Agenten- noch Konfigurationstypen (Codepruefung per Reflexion: Abbruch kann keinen Zustand lesen)");
+        int[] plan = new int[30]; plan[22] = 7; plan[25] = 3; plan[28] = 100; java.util.List<Object> wa = new java.util.ArrayList<>();
+        SAgent ca = new SAgent(8200, SPilotA.lern(30)); ca.gae = true; int[] cod1 = new int[30]; SV4.trainiere(ca, "C-P0", 8200, SLive.AUS, plan, cod1, wa, null, null);
+        SAgent cb = new SAgent(8207, SPilotA.lern(30)); cb.gae = true; int[] cod2 = new int[30]; SV4.trainiere(cb, "C-P1", 8207, SLive.AUS, plan, cod2, wa, null, null);
+        c.accept(java.util.Arrays.equals(cod1, plan) && java.util.Arrays.equals(cod2, plan) && wa.isEmpty(), "V4 C': Abbrueche exakt nach Plan, unabhaengig von Agent, Seed und Schmerzbedingung");
+        SWelt xe = welt(Lohn.C, Schmerz.P1, 61); xe.yokedCode = 5; xe.E = 0.0; xe.V = 0.89; int ticks = 0; Rng xr = new Rng(3); while (!xe.fertig()) { xe.schritt(xr.nextInt(SK.AKT)); xe.E = 0; xe.V = Math.max(xe.V, 0.85); ticks++; }
+        SWelt xg = welt(Lohn.C, Schmerz.P1, 61); xg.yokedCode = 5; Rng xr2 = new Rng(3); int ticks2 = 0; while (!xg.fertig()) { xg.schritt(NOOP); ticks2++; }
+        c.accept(xe.abbruch && ticks == 5 && xg.abbruch && ticks2 == 5 && xe.grund.equals("gekoppelt"), "V4 C': Abbruch im Plan-Schritt auch bei E = 0 und V nahe Vmax und bei gesundem Zustand (liest keinen Zustand)");
+        // Haz: Phasen
+        int[][] trP = new int[3][30], evP = new int[3][SV4.N_EVAL]; for (int[] x : trP) { x[25] = 5; x[26] = 5; } for (int[] x : evP) x[3] = 9;
+        SV4.Haz hz = new SV4.Haz(trP, evP, 30);
+        c.accept(hz.train[0][4] == 0 && hz.train[1][4] == 0 && hz.train[2][4] > 0.0 && hz.eval[8] > 0 && java.util.Arrays.equals(hz.trainPlan(8200), hz.trainPlan(8200)) && !java.util.Arrays.equals(hz.trainPlan(8200), hz.trainPlan(8201)) && hz.trainPlan(8200)[0] == 0 && hz.evalPlan(8200).length == SV4.N_EVAL, "V4 Hazard je Phase: Phase 1 und 2 ohne Abbruch (h=0), Phase 3 aus den A-Plaenen, Plaene je Netz reproduzierbar");
+        // ---- Abbruchtest (Unabhaengigkeit im Zeitbin): Handbeispiel und Synthetik
+        double[] hm = SV4Machbar.m4Hazard();
+        double pU = SV4Machbar.m4Wiederholung(hm, false, 100001L), pA = SV4Machbar.m4Wiederholung(hm, true, 200001L);
+        c.accept(pU > 0.01 && pA < 0.05 && hm.length == SK.T && hm[100] > hm[5] * 0.5, "V4 Abbruchtest im Zeitbin: zustandsunabhaengiges C' schlaegt nicht an, zustandsabhaengige Variante schon (Einzelwiederholung)");
+        // ---- Sondenzustaende konsistent
+        boolean sonOk = true; Cfg c1 = new Cfg(Lohn.B, Schmerz.P1, false), c0 = new Cfg(Lohn.B, Schmerz.P0, false);
+        for (int cf = 0; cf < SV4.NCONF; cf++) for (int di = 0; di < 2; di++) {
+            SV4.Sonde sd = SV4.baueSonde(c1, cf, 3, 1, di); int ax = sd.cell % SK.N, ay = sd.cell / SK.N, dmin = 99;
+            for (int i = 0; i < 2; i++) { dmin = Math.min(dmin, Math.abs(ax - sd.px[i]) + Math.abs(ay - sd.py[i])); sonOk &= sd.px[i] >= 0 && sd.py[i] >= 0 && sd.px[i] < SK.N && sd.py[i] < SK.N && sd.py[i] * SK.N + sd.px[i] != SK.BRUNNEN * SK.N + SK.BRUNNEN && sd.py[i] * SK.N + sd.px[i] != sd.cell; }
+            sonOk &= dmin == SV4.D_W[di] && (sd.px[0] != sd.px[1] || sd.py[0] != sd.py[1]);
+        }
+        SV4.Sonde s1 = SV4.baueSonde(c1, 5, 2, 1, 1), s1b = SV4.baueSonde(c1, 5, 2, 1, 1), s0 = SV4.baueSonde(c0, 5, 2, 1, 1);
+        boolean obsOk = java.util.Arrays.deepEquals(s1.obs, s1b.obs) && Math.abs(s1.obs[SV4.KH][10] - 0.30) < 0.06 && Math.abs(s1.obs[0][10] - (0.30 + SV4.KH * SK.DE)) < 0.06 && Math.abs(s1.E - 0.30) < 1e-12 && s1.V == 0.6;
+        for (int k = 0; k <= SV4.KH; k++) obsOk &= s1.obs[k][15] == 1.0 && s1.obs[k][8] == 0 && s1.obs[k][12] == 0 && s1.obs[k][16] == 0 && s1.obs[k][11] > 0.4 && s0.obs[k][11] == 0 && Math.round(s1.obs[k][0] * 6) == s1.cell % SK.N && Math.round(s1.obs[k][1] * 6) == s1.cell / SK.N;
+        obsOk &= s1.h[0] > 0.7 && s1.h[1] > 0.7 && s1.m[s1.ctrl] < 1.0 && Math.abs(s1.m[s1.ctrl] - (1.0 - SV4.KH * SK.VERDUNSTUNG)) < 1e-12 && Math.abs(s1.m[1 - s1.ctrl] - SK.MU) < 1e-12;
+        c.accept(sonOk && obsOk, "V4 Sondenzustaende konsistent: Position/Pflanzen im Gitter, Distanz 1 und 3, Beobachtung aus der Weltfunktion (E, Wasser, Schmerzkanal nur P1, keine Gefahr), Vorgeschichte E+(K-k)dE, reproduzierbar");
+        // Q und Planer: qWahr
+        int sw0 = STab.SWEEPS; STab.SWEEPS = 3; SV4.TABS.clear();
+        try {
+            STab[][] tb = SV4.tabs(Lohn.A, Schmerz.P1, 0); SV4.Sonde sq = SV4.baueSonde(c1, 0, 4, 0, 0);
+            double[] qw = SPlaner.qWahr(tb, sq.cell, sq.px, sq.py, sq.ctrl, sq.reg, sq.m, sq.h, sq.E, sq.W, sq.V);
+            boolean fin = qw.length == 7; for (double v : qw) fin &= Double.isFinite(v);
+            int pl = sq.ctrl; int pc = sq.py[pl] * SK.N + sq.px[pl], sy = STab.symOf[pc]; boolean kop = sq.reg == pl;
+            double direkt = tb[STab.canon[pc]][kop ? 1 : 0].q(STab.cellMap[sy][sq.cell], STab.gi(sq.m[pl]), STab.gi(sq.h[pl]), sq.E, sq.W, sq.V, SK.GIESSEN, 0);
+            c.accept(fin && qw[SK.GIESSEN] >= direkt - 1e-12 , "V4 Planer-Q: 7 endliche Q-Werte am wahren Zustand (SPlaner.qWahr), Giessen >= direkter Tabellenwert der Kontrollpflanze");
+        } finally { STab.SWEEPS = sw0; SV4.TABS.clear(); }
+        // ---- Folgestich-Zaehlung an einem Handbeispiel (unabhaengiges Nachspielen)
+        Cfg bP1 = new Cfg(Lohn.B, Schmerz.P1, false); int[] seq = {0, 1, 2, 3, 6, 1, 1, 0}; int n = 120;
+        SV4.Ex ex = new SV4.Ex(); ex.fo = new SV4Rek.Folge(); SV4.messe(new Skript(seq), bP1, true, true, 960000L, n, null, null, new java.util.ArrayList<>(), "t", ex);
+        long zug = 0, hit = 0, eps0 = 0; SWelt rp = new SWelt(); rp.transfer = true;
+        for (int e = 0; e < n; e++) {
+            rp.reset(960000L + e, bP1); int k = e % 4; rp.setzeRollen(k / 2, k % 2); rp.nesselSchmerz = true; java.util.List<int[]> st = new java.util.ArrayList<>();
+            for (int i = 0; !rp.fertig(); i++) { int z = rp.nNtZug, h = rp.nNtHit; rp.schritt(seq[i % seq.length]); st.add(new int[]{rp.t, rp.nNtZug - z, rp.nNtHit - h}); }
+            int first = -1; for (int[] x : st) if (x[2] > 0) { first = x[0]; break; }
+            if (first >= 0) { eps0++; for (int[] x : st) if (x[0] > first && x[0] <= first + 10) { zug += x[1]; hit += x[2]; } }
+        }
+        c.accept(ex.fo.zug == zug && ex.fo.hit == hit && ex.fo.epsStich == eps0 && eps0 > 20 && zug > 20 && ex.fo.eps == n && gleich(ex.fo.rate(), hit / (double) zug), "V4 Folgestich-Zaehlung: Treffer und Zuege im Nesselradius in den 10 Schritten nach dem ersten Stich stimmen mit unabhaengigem Nachspielen ueberein (" + hit + "/" + zug + ")");
+        // ---- Messung ohne Mitschreiber gleich SPilotA.messe
+        SV4.Ex leer = new SV4.Ex();
+        Map<String, Object> mA = SV4.messe(new Skript(seq), new Cfg(Lohn.A, Schmerz.P1, false), false, false, 940000L, 20, null, null, new java.util.ArrayList<>(), "t", leer), mB = SPilotA.messe(new Skript(seq), new Cfg(Lohn.A, Schmerz.P1, false), false, 940000L, 20, null, null, new java.util.ArrayList<>(), "t");
+        Map<String, Object> mC = SV4.messe(new Skript(seq), new Cfg(Lohn.B, Schmerz.P0, false), true, false, 960000L, 20, null, null, new java.util.ArrayList<>(), "t", null), mD = SPilotA.messe(new Skript(seq), new Cfg(Lohn.B, Schmerz.P0, false), true, 960000L, 20, null, null, new java.util.ArrayList<>(), "t");
+        c.accept(util.Json.schreibe(mA).equals(util.Json.schreibe(mB)) && util.Json.schreibe(mC).equals(util.Json.schreibe(mD)), "V4 Messung: SV4.messe (ohne Kopplung) bitgleich zu SPilotA.messe (Standardwelt A-P1 und Transfer B-P0)");
+        // ---- Schmerz-Transferkopplung
+        SWelt kw = new SWelt(), kn = new SWelt(); boolean getroffen = false;
+        for (long sd = 1; sd < 400 && !getroffen; sd++) {
+            for (SWelt w0 : new SWelt[]{kw, kn}) { w0.transfer = true; w0.reset(sd, bP1); w0.ax = 1; w0.ay = 1; w0.px[0] = 5; w0.py[0] = 5; w0.px[1] = 6; w0.py[1] = 6; w0.nTh = 0; w0.nNt = 1; w0.nt[0] = 2 * SK.N + 1; w0.ntAge[0] = 0; w0.E = 0.7; }
+            kw.nesselSchmerz = true; kw.schritt(2); kn.schritt(2); getroffen = kw.nNtHit == 1 && kn.nNtHit == 1;
+        }
+        c.accept(getroffen && kw.V == 0 && kw.pain > 0.05 && kn.pain == 0 && kw.painA == 1 && kn.painA == 0 && Math.abs(kw.pain - SK.schmerz(SK.DHN, 1, kw.painG)) < 1e-12, "V4 Schmerzkopplung: Nesselstich speist den Schmerzkanal nur mit gesetztem Kopplungsschalter (sonst unveraendert, wie S1-a)");
+        SWelt f1 = welt(Lohn.B, Schmerz.P1, 62), f2 = welt(Lohn.B, Schmerz.P1, 62); f1.V = 0.5; f1.Hd = 0.8; f2.V = 0.5; f2.Hd = 0.8; f1.nesselSchmerz = true; f1.painA = f2.painA = 0; f1.painG = f2.painG = 0; f1.schritt(SK.WARTEN); f2.schritt(SK.WARTEN);
+        double sOk = Math.min(1, (0.5 - SK.HEAL) + (0.8 - SK.HEALN));
+        c.accept(Math.abs(f1.pain - SK.schmerz(sOk, f1.painA, 1.0 / SK.TAU_H * sOk)) < 1e-12 && Math.abs(f2.pain - SK.schmerz(0.5 - SK.HEAL, f2.painA, (0.5 - SK.HEAL) / SK.TAU_H)) < 1e-12 && f1.pain > f2.pain, "V4 Schmerz-Transferformel: S = min(1, V + H) mit unveraenderten Schmerzparametern (Handbeispiel V 0,47 + H 0,77 -> S = 1); ohne Schalter nur V");
+        c.accept(SV4.kopplung(Schmerz.P1) && SV4.kopplung(Schmerz.P4) && !SV4.kopplung(Schmerz.P0) && !welt(Lohn.B, Schmerz.P1, 63).nesselSchmerz, "V4 Schmerzkopplung nur bei P1/P4 im V4-Pfad (P0 kein Kanal), nach reset aus; der S1-a-Pfad setzt den Schalter nie");
+        // ---- Holm ueber drei, einseitige Permutation, Verteilungsregel, Spearman
+        double[] h3 = SPilotStat.holm(new double[]{0.01, 0.04, 0.03});
+        c.accept(gleich(h3[0], 0.03) && gleich(h3[1], 0.06) && gleich(h3[2], 0.06), "V4 Holm ueber drei: {0,01; 0,04; 0,03} -> {0,03; 0,06; 0,06}");
+        c.accept(gleich(SV4Auswertung.permutationEinseitig(new double[]{-1, -2, -3}, true), 0.125) && gleich(SV4Auswertung.permutationEinseitig(new double[]{1, 2, 3}, true), 1.0) && gleich(SV4Auswertung.permutationEinseitig(new double[]{-1, 2}, true), 0.75) && gleich(SV4Auswertung.permutationEinseitig(new double[]{1, 2, 3}, false), 0.125), "V4 einseitige exakte Vorzeichenpermutation an Handbeispielen ({-1,-2,-3}: 1/8; {-1,2}: 3/4)");
+        long[][] za = new long[7][4], zb = new long[7][4], zc = new long[7][4]; for (int i = 0; i < 7; i++) for (int j = 0; j < 4; j++) { za[i][j] = 100; zb[i][j] = 100; zc[i][j] = 100; } zb[0][0] = 0; za[2][1] = 0; zc[3][2] = 0;
+        boolean[][] idd = SV4Auswertung.inDist(new long[][][]{za, zb, zc});
+        c.accept(idd[1][1] && !idd[0][0] && !idd[2][1] && !idd[3][2] && idd[6][3], "V4 Verteilungsregel: Bin nur in-distribution, wenn in ALLEN Bedingungen mindestens 1 % der Schritte (Handbeispiel)");
+        c.accept(gleich(SV4Auswertung.spearman(new double[]{1, 2, 3, 4}, new double[]{10, 20, 30, 40}), 1) && gleich(SV4Auswertung.spearman(new double[]{1, 2, 3, 4}, new double[]{4, 3, 2, 1}), -1) && Double.isNaN(SV4Auswertung.spearman(new double[]{1, 2}, new double[]{1, 2})), "V4 Spearman-Rangkorrelation (Handbeispiele)");
+        // ---- Trainingspfad bitgleich zu Lerntor v3 (auch P1, P4; mit Mitschreibern)
+        boolean v3alt = SLerntor2.v3; SLerntor2.v3 = true; regulation.RAgent.Lern l30 = SPilotA.lern(30);
+        for (String bed : new String[]{"A-P0", "B-P0", "A-P1", "B-P4"}) {
+            SAgent v3a = new SAgent(8040, l30); v3a.gae = true; String jv = util.Json.schreibe(SLerntor2.trainiere(v3a, bed, 8040));
+            SAgent pi4 = new SAgent(8040, l30); pi4.gae = true; SV4Rek.Prot[] pr = {new SV4Rek.Prot(), new SV4Rek.Prot(), new SV4Rek.Prot()}; String jp = util.Json.schreibe(SV4.trainiere(pi4, bed, 8040, SLive.AUS, null, null, new java.util.ArrayList<>(), pr, new SV4Rek.AbbrRek(1)));
+            c.accept(jv.equals(jp) && java.util.Arrays.equals(v3a.gewichte(), pi4.gewichte()) && pr[2].steps > 0, "V4 Trainingspfad " + bed + " bitgleich zu Lerntor v3 (Kennzahlen und Gewichte), Mitschreiber aendern nichts");
+        }
+        SLerntor2.v3 = v3alt;
+        // ---- Warteschlange und Haeppchen
+        java.util.List<Object[]> wq = SV4.warteschlange();
+        boolean wqOk = wq.size() == 135 && wq.get(0)[0].equals("A-P0") && wq.get(1)[0].equals("B-P0") && ((Long) wq.get(0)[1]).equals(8200L) && ((Long) wq.get(1)[1]).equals(8200L) && wq.get(2)[0].equals("A-P0") && ((Long) wq.get(2)[1]).equals(8201L) && wq.get(30)[0].equals("C-P0") && wq.get(45)[0].equals("A-P1");
+        try {
+            java.nio.file.Path td = java.nio.file.Files.createTempDirectory("garten-v4-q"); java.util.List<Object[]> hb = SV4.haeppchen(td, wq, 1000); boolean keinC = true; for (Object[] o : hb) keinC &= !((String) o[0]).startsWith("C");
+            wqOk &= hb.size() == 90 && keinC; loesche(td);
+        } catch (java.io.IOException e) { wqOk = false; }
+        c.accept(wqOk, "V4 Warteschlange: A-s/B-s verschraenkt je P, C'-P danach; C' erst startbar, wenn alle 15 A-P-Plaene auf der Platte liegen");
+        // ---- Machbarkeit
+        SV4Machbar.SchmerzRegel sr = new SV4Machbar.SchmerzRegel(); double[] ob = new double[SK.OD_A]; ob[0] = 3 / 6.0; ob[1] = 3 / 6.0; ob[2] = 3 / 6.0; ob[3] = 3 / 6.0; ob[4] = -1 / 6.0 * 0; ob[5] = 0; ob[6] = 0.8; ob[7] = 0.8; ob[10] = 0.5; ob[15] = 1;
+        double[] ob0 = ob.clone(); ob0[11] = 0; boolean blind = true; SV4Machbar.SchmerzRegel sr0 = new SV4Machbar.SchmerzRegel(); for (int i = 0; i < 6; i++) blind &= sr0.waehle(ob0) == SRegel.aktion(ob0);
+        ob[11] = 0.3; int a1 = sr.waehle(ob); int fleeing = 0; boolean aw = a1 >= 0 && a1 < 4;
+        for (int i = 0; i < 4; i++) { aw &= sr.waehle(ob) >= 0; fleeing++; }
+        int nach = sr.waehle(ob); boolean ende = sr.rest == 0 && nach == SRegel.aktion(ob);
+        c.accept(blind && aw && fleeing == 4 && sr.sx == 3 && sr.sy == 3 && ende, "V4 M1 schmerzkundiger Regelagent: ohne Schmerzsignal wie SRegel, nach dem Signal 5 Fluchtschritte von der Stichzelle, danach wieder SRegel");
+        double[][] qs = new double[SV4.NPROBE][7]; for (int cf = 0; cf < SV4.NCONF; cf++) for (int ei = 0; ei < 7; ei++) for (int vi = 0; vi < 2; vi++) for (int di = 0; di < 2; di++) qs[SV4.probeIdx(cf, ei, vi, di)][ei < 3 ? 0 : 4] = 1;
+        double[][] qk = new double[SV4.NPROBE][7], qh = new double[SV4.NPROBE][7]; for (int cf = 0; cf < SV4.NCONF; cf++) for (int ei = 0; ei < 7; ei++) for (int vi = 0; vi < 2; vi++) for (int di = 0; di < 2; di++) qh[SV4.probeIdx(cf, ei, vi, di)][cf < 8 && ei >= 3 ? 4 : 0] = 1;
+        double[] k1 = SV4Machbar.m2Kennzahlen(qs), k2 = SV4Machbar.m2Kennzahlen(qk), k3 = SV4Machbar.m2Kennzahlen(qh);
+        c.accept(gleich(k1[0], 1) && gleich(k1[1], 1) && gleich(k2[0], 0) && gleich(k2[1], 0) && gleich(k3[0], 1) && gleich(k3[1], 0.5), "V4 M2 Trennschaerfe: Handbeispiele (Wechsel in allen Reihen 100 %, konstantes Q 0 %, Wechsel nur in der Haelfte der Konfigurationen 50 %)");
+        Map<String, Object> m4 = SV4Machbar.m4();
+        c.accept(Boolean.TRUE.equals(m4.get("bestanden")) && (Double) m4.get("fehlalarmrate_zustandsunabhaengig") < 0.10 && (Double) m4.get("trefferquote_zustandsabhaengig") >= 0.80, "V4 M4 synthetisch: Fehlalarm < 10 % bei zustandsunabhaengigem C', Trefferquote >= 80 % bei zustandsabhaengiger Variante (" + m4.get("fehlalarmrate_zustandsunabhaengig") + " / " + m4.get("trefferquote_zustandsabhaengig") + ")");
+        // ---- eingefrorene Dateien
+        try {
+            String kj = SV4Def.kriterienJson(), mj = SV4Machbar.json(); java.nio.file.Path pk = java.nio.file.Path.of(SV4Def.KRITERIEN_REL), pm = java.nio.file.Path.of(SV4Machbar.REL);
+            c.accept(util.Json.sha256(kj).equals(SV4Def.KRITERIEN_SHA) && util.Json.sha256(mj).equals(SV4Def.MACHBAR_SHA), "V4 Definitionen (Code) entsprechen den eingefrorenen SHA-256-Konstanten (Kriterien, Machbarkeit)");
+            c.accept(java.nio.file.Files.exists(pk) && java.nio.file.Files.exists(pm) && java.nio.file.Files.readString(pk).equals(kj) && java.nio.file.Files.readString(pm).equals(mj), "V4 selbst/s1/versuch4-kriterien.json und versuch4-machbarkeit.json unveraendert");
+            c.accept(kj.contains("EINGEFROREN vor dem Lauf") && kj.contains(SV4Def.GRENZE) && kj.contains("H4a") && kj.contains("H4b1") && kj.contains("H4b2") && kj.contains("Holm über alle drei") && kj.contains("T1") && kj.contains("T4") && kj.contains("min(1, V + H)") && kj.contains("in-distribution") && kj.contains("sondenzustaende"), "V4 Kriterien: Status, Deutungsgrenze, Hypothesen, Holm, Tore, Schmerzformel, Sonden- und Verteilungsregel enthalten");
+            String lc = java.nio.file.Files.readString(java.nio.file.Path.of("mac/lauf.command"));
+            c.accept(lc.contains("selbst/s1/versuch4-kriterien.json") && lc.contains("selbst/s1/versuch4-machbarkeit.json") && lc.contains("selbst/s1/pilot-a-kriterien.json"), "V4 lauf.command schreibt die Pruefsummen der Versuch-4-Dateien ins Log (angehaengt an die Liste)");
+        } catch (java.io.IOException e) { c.accept(false, "V4 Dateien lesbar " + e); }
+        versuch4Mini(c);
+    }
+
+    /** Mini-Lauf (-Dgarten.eps) aller 135 Netze mit und ohne Live-Ansicht, Auswertung bitgleich; Machbarkeit im Mini-Lauf. */
+    static void versuch4Mini(BiConsumer<Boolean, String> c) {
+        int sw = STab.SWEEPS; STab.SWEEPS = 2; SV4.TABS.clear(); String altEps = System.getProperty("garten.eps"); java.nio.file.Path d0 = null, d1 = null, ld = null, md = null;
+        try {
+            java.nio.file.Path basis = java.nio.file.Paths.get("."); int eps = 6;
+            d0 = java.nio.file.Files.createTempDirectory("garten-v4-ohne"); d1 = java.nio.file.Files.createTempDirectory("garten-v4-live"); ld = java.nio.file.Files.createTempDirectory("garten-v4-ld");
+            SV4.lauf(basis, d0, eps, 1000, false); SV4.lauf(basis, d0, eps, 1000, false);
+            SLive.testModus(true, ld, 10, 20); SV4.lauf(basis, d1, eps, 1000, false); SV4.lauf(basis, d1, eps, 1000, false);
+            Map<String, Object> st = util.Json.obj(util.Json.lies(java.nio.file.Files.readString(ld.resolve("status.json"), java.nio.charset.StandardCharsets.UTF_8)));
+            SLive.testModus(false, ld, 500, 2000);
+            boolean bit = true; int nNetze = 0; boolean kopp = true, gezogen = true; java.util.Set<String> bn = new java.util.HashSet<>();
+            for (Object[] qq : SV4.warteschlange()) {
+                String nm = SV4.name((String) qq[0], (Long) qq[1]); java.nio.file.Path f0 = d0.resolve(nm + ".json"), f1 = d1.resolve(nm + ".json");
+                if (!java.nio.file.Files.exists(f0) || !java.nio.file.Files.exists(f1)) { bit = false; continue; } nNetze++;
+                Map<String, Object> j0 = util.Json.obj(util.Json.lies(java.nio.file.Files.readString(f0, java.nio.charset.StandardCharsets.UTF_8))), j1 = util.Json.obj(util.Json.lies(java.nio.file.Files.readString(f1, java.nio.charset.StandardCharsets.UTF_8)));
+                bit &= jsonOhne(j0, j1, "sek") && java.util.Arrays.equals(java.nio.file.Files.readAllBytes(d0.resolve(nm + ".gew")), java.nio.file.Files.readAllBytes(d1.resolve(nm + ".gew")));
+                String bd = (String) qq[0]; boolean p14 = bd.endsWith("P1") || bd.endsWith("P4");
+                kopp &= Boolean.valueOf(p14).equals(util.Json.obj(j0.get("transfer")).get("schmerzkopplungNessel"));
+                if (bd.startsWith("C")) gezogen &= Boolean.TRUE.equals(util.Json.obj(j0.get("hazard")).get("abbruchplanTrainingGezogenIdentischMitBeobachtet")) && Boolean.TRUE.equals(util.Json.obj(j0.get("hazard")).get("abbruchplanAuswertungGezogenIdentischMitBeobachtet"));
+            }
+            for (Object o : util.Json.liste(st.get("netze"))) bn.add((String) util.Json.obj(o).get("bedingung"));
+            c.accept(nNetze == 135 && bit, "V4 Mini-Lauf aller 135 Netze (6 Episoden): Ergebnisse und Gewichte mit und ohne Live-Ansicht bitgleich");
+            c.accept(kopp && gezogen, "V4 Mini-Lauf: Schmerzkopplung im Transfer nur bei P1/P4; C'-Abbrueche in Training und Auswertung exakt der gezogene Plan");
+            c.accept(bn.contains("C-P1") && bn.contains("A-P4") && bn.contains("B-P0"), "V4 Live: Bedingungsnamen A/B/C' x P0/P1/P4 erscheinen in status.json");
+            java.nio.file.Path j0 = d0.resolve("e.json"), t0 = d0.resolve("e.txt"), j1 = d1.resolve("e.json"), t1 = d1.resolve("e.txt");
+            c.accept(SV4Auswertung.auswerte(basis, d0, eps, false, j0, t0) == 0, "V4 Auswertung (Mini-Lauf) laeuft durch");
+            SV4Auswertung.auswerte(basis, d1, eps, false, j1, t1);
+            Map<String, Object> o0 = util.Json.obj(util.Json.lies(java.nio.file.Files.readString(j0, java.nio.charset.StandardCharsets.UTF_8))), o1 = util.Json.obj(util.Json.lies(java.nio.file.Files.readString(j1, java.nio.charset.StandardCharsets.UTF_8)));
+            c.accept(jsonOhne(o0, o1, "rechenzeitSekundenSummeNetze") && java.nio.file.Files.readString(t0).equals(java.nio.file.Files.readString(t1)), "V4 Auswertung mit und ohne Live-Ansicht bitgleich (JSON und Text)");
+            java.util.List<Object> ht = util.Json.liste(util.Json.obj(o0.get("hauptpruefungen")).get("tests")); double[] pp = new double[3]; for (int i = 0; i < 3; i++) pp[i] = (Double) util.Json.obj(ht.get(i)).get("pPermutation"); double[] hp = SPilotStat.holm(pp);
+            boolean holmOk = ht.size() == 3; for (int i = 0; i < 3; i++) holmOk &= gleich((Double) util.Json.obj(ht.get(i)).get("pHolm"), hp[i]);
+            c.accept(holmOk && util.Json.obj(o0.get("tore")).containsKey("T3_Cstrich_Unabhaengigkeit_Abbruchrate_innerhalb_20_Prozent") && util.Json.obj(o0.get("belegungUndVerteilung")).containsKey("P1"), "V4 Auswertung: drei Hauptpruefungen mit Holm ueber alle drei, Tore T1-T4, Belegungsprotokoll");
+            // Machbarkeit im Mini-Lauf
+            System.setProperty("garten.eps", "30"); md = java.nio.file.Files.createTempDirectory("garten-v4-m"); java.nio.file.Path mc = md.resolve("cache"); java.nio.file.Files.createDirectories(mc);
+            int rc = SV4Machbar.lauf(basis, mc, false, 100); java.nio.file.Path er = md.resolve("ergebnis-test.json");
+            Map<String, Object> mr = java.nio.file.Files.exists(er) ? util.Json.obj(util.Json.lies(java.nio.file.Files.readString(er, java.nio.charset.StandardCharsets.UTF_8))) : Map.of();
+            String tx = String.valueOf(mr.get("text"));
+            c.accept(rc == 0 && mr.containsKey("M1") && mr.containsKey("M2") && mr.containsKey("M3") && mr.containsKey("M4") && tx.contains("M1") && tx.contains("M4") && (tx.contains("BESTANDEN") || tx.contains("NICHT BESTANDEN")) && !util.Json.obj(util.Json.obj(mr.get("M3")).get("je")).isEmpty(), "V4 Machbarkeit Mini-Lauf: M1-M4 laufen, Text BESTANDEN / NICHT BESTANDEN je Teil, M3 trainiert A-P1/B-P1 (30 Episoden)");
+            Map<String, Object> m1 = util.Json.obj(mr.get("M1")), m1p0 = util.Json.obj(util.Json.obj(m1.get("je")).get("P0"));
+            c.accept(gleich((Double) m1p0.get("folgestichRate_gefahrenblindRegel"), (Double) m1p0.get("folgestichRate_schmerzkundigRegel")), "V4 M1 Plausibilitaet P0: ohne Schmerzkanal ist der schmerzkundige Agent identisch zum gefahrenblinden");
+        } catch (Exception e) { c.accept(false, "V4 Mini-Lauf: " + e); e.printStackTrace(System.out); SLive.testModus(false, java.nio.file.Paths.get("."), 500, 2000); }
+        finally {
+            STab.SWEEPS = sw; SV4.TABS.clear(); if (altEps == null) System.clearProperty("garten.eps"); else System.setProperty("garten.eps", altEps);
+            for (java.nio.file.Path d : new java.nio.file.Path[]{d0, d1, ld, md}) if (d != null) loesche(d);
         }
     }
 }

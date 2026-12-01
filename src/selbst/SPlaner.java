@@ -137,6 +137,26 @@ final class SPlaner {
         cell = nc;
     }
 
+
+    /**
+     * Versuch 4: Q-Werte aller 7 Aktionen (0..6, auch "Nichts" = 5) der QMDP-Wertetabellen am WAHREN Weltzustand (Orakel-Q, ohne Teilbeobachtbarkeit; Dornenglaube null = keine Gefahr in Sicht).
+     * Max ueber Bewirtschaften der Kontroll- bzw. der anderen Pflanze wie in qWerte. Aendert qWerte/waehle nicht.
+     */
+    static double[] qWahr(STab[][] tabs, int cell, int[] pxs, int[] pys, int ctrl, int reg, double[] m, double[] h, double E, int W, double V) {
+        double[] q = new double[SK.AKT];
+        for (int a = 0; a < SK.AKT; a++) {
+            double best = -1e18;
+            for (int j = 0; j < 2; j++) {
+                int pl = j == 0 ? ctrl : 1 - ctrl, pc = pys[pl] * SK.N + pxs[pl], s = STab.symOf[pc], cn = STab.canon[pc];
+                boolean kop = reg == pl; STab t = tabs[cn][(j == 0 ? 0 : 2) + (kop ? 1 : 0)];
+                int ac = a < 4 ? STab.actMap[s][a] : a;
+                best = Math.max(best, t.q(STab.cellMap[s][cell], STab.gi(m[pl]), STab.gi(h[pl]), E, W, V, ac, 0));
+            }
+            q[a] = best;
+        }
+        return q;
+    }
+
     /** Wasservorrat vor dem Schritt (vom Treiber gesetzt). */
     int wasserVor;
 }

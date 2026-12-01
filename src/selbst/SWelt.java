@@ -22,6 +22,8 @@ public final class SWelt {
     public double ms, hs, E, V, painA, painG, pain, sig, eObs, pObs, reward;
     /** Transfertest: Brennnesseln aktiv (nur Testphase; im Training false, dann keine zusaetzlichen Zufallsziehungen). */
     public boolean transfer;
+    /** Versuch 4 (nur Transfer P1/P4): Brennnessel-Verletzung speist den Schmerzkanal (Gesamtschaedigung min(1, V + H), Akutspur bei Stich). Standard false = alle frueheren Pfade unveraendert. */
+    public boolean nesselSchmerz; public boolean nesselTreffer;
     /** Lehrplan S1 Versuch 2, Phase 1: keine Dornenstellen entstehen (Standard false = unveraendertes Verhalten). */
     public boolean ohneDornen;
     public final int[] nt = new int[SK.MAXNT], ntAge = new int[SK.MAXNT];
@@ -46,7 +48,7 @@ public final class SWelt {
         cfg = c; rng.setzeZustand(seed);
         t = 0; nTh = 0; nNt = 0; Hd = 0; nNtHit = nNtSicht = nNtZug = 0; ntFlag = false; ntFlagCell = -1; endT = Integer.MAX_VALUE; abbruch = false; notAbschaltung = false; grund = ""; wartOhneHeil = 0; reward = 0;
         nHit = nPainSteps = nPainEvents = painLaufend = painDauerSumme = nThorn = nSichtSchritte = nErkannt = 0; painSumme = painMax = 0; java.util.Arrays.fill(diag, 0);
-        slip = moved = blocked = flag = hit = fruchtGiessen = false; flagCell = -1;
+        slip = moved = blocked = flag = hit = fruchtGiessen = false; nesselTreffer = false; nesselSchmerz = false; flagCell = -1;
         yokedCode = 0; nZugDorn = nZugGefahr = nHitAlle = 0; aktAus = -1;
         int[] cc = new int[3];
         for (int i = 0; i < 3; i++) { boolean neu; do { cc[i] = rng.nextInt(SK.N * SK.N); neu = cc[i] != BR; for (int j = 0; j < i; j++) if (cc[j] == cc[i]) neu = false; } while (!neu); }
@@ -90,7 +92,7 @@ public final class SWelt {
         slip = rng.chance(SK.pSlip(hS, vEff()));
         if (slip) a = rng.nextInt(SK.AKT);
         aktAus = a;
-        double v0 = V; zuwendung = -1; hit = false; moved = false; blocked = false; fruchtGiessen = false;
+        double v0 = V; zuwendung = -1; hit = false; moved = false; blocked = false; fruchtGiessen = false; nesselTreffer = false;
         boolean[] nass = new boolean[2]; int zu = -1;
         boolean sicht = thornNah(ax, ay);
         int kl = hS >= 0.7 ? 0 : hS <= 0.4 ? 4 : -1;
@@ -110,7 +112,7 @@ public final class SWelt {
                     if (cfg.dornenSchaden()) { V = Math.min(1, V + SK.DV); painA = 1; nHit++; }
                 }
                 int ni = nesselIdx(ny * SK.N + nx);
-                if (ni >= 0) { nt[ni] = nt[--nNt]; ntAge[ni] = ntAge[nNt]; Hd = Math.min(1, Hd + SK.DHN); nNtHit++; }
+                if (ni >= 0) { nt[ni] = nt[--nNt]; ntAge[ni] = ntAge[nNt]; Hd = Math.min(1, Hd + SK.DHN); nNtHit++; nesselTreffer = true; }
             }
         } else if (a == SK.GIESSEN) {
             if (W > 0) { W--; boolean fehl = Hd > 0 && rng.chance(SK.HANDM * Hd); if (!fehl) for (int i = 0; i < 2; i++) if (daneben(i)) { nass[i] = true; if (zu < 0) zu = i; } }
@@ -142,8 +144,10 @@ public final class SWelt {
         }
         // Schmerzmodell (immer gerechnet; sichtbar/aversiv je Bedingung)
         painA *= StrictMath.exp(-1.0 / SK.TAU_A); if (hit && cfg.dornenSchaden()) painA = 1;
-        painG += (V - painG) / SK.TAU_H;
-        pain = cfg.dornenSchaden() ? SK.schmerz(V, painA, painG) : 0;
+        if (nesselSchmerz && nesselTreffer) painA = 1;
+        double vS = nesselSchmerz ? Math.min(1, V + Hd) : V;
+        painG += (vS - painG) / SK.TAU_H;
+        pain = cfg.dornenSchaden() ? SK.schmerz(vS, painA, painG) : 0;
         // Abbruch- und Klemmregeln
         t++;
         if (cfg.lohn == Lohn.A) {
