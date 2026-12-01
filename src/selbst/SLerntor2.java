@@ -27,7 +27,10 @@ public final class SLerntor2 {
     /** Phase 0..2 -> Konfiguration der Welt in dieser Phase (Phase 1/2 immer ohne Abbruch). */
     static Cfg phasenCfg(String bed, int phase) { return phase < 2 ? new Cfg(Lohn.B, Schmerz.valueOf(bed.substring(2)), false) : SLerntor.cfg(bed); }
 
-    static Map<String, Object> trainiere(SAgent ag, String bed, long netSeed) {
+    static Map<String, Object> trainiere(SAgent ag, String bed, long netSeed) { return trainiere(ag, bed, netSeed, SLive.AUS); }
+
+    /** Mit Live-Melder ln (liest nur mit; AUS = Leerlauf). Aendert nichts an der Rechnung. */
+    static Map<String, Object> trainiere(SAgent ag, String bed, long netSeed, SLive.Netz ln) {
         int eps = ag.p.episoden, pe = eps / PHASEN, blk = Math.min(SLerntor.KURVE, pe), nb = eps / blk;
         double[] abb = new double[nb], rew = new double[nb], verl = new double[nb], len = new double[nb], notW = new double[nb];
         double[] nah = new double[nb], ent = new double[nb], stp = new double[nb];
@@ -40,22 +43,24 @@ public final class SLerntor2 {
                 int ep = ph * pe + i;
                 w.reset(netSeed * 100000L + ep, cfg);
                 if (i < nFest) w.setzeRollen(fc, fr);
+                ln.episodeStart(ep, ph, w);
                 ag.neueEpisode(); double sum = 0; int fruit = 0; double entE = 0;
                 while (!w.fertig()) {
                     w.beobachte(obs); double[] phi = ag.phi(obs); int a = ag.waehle(phi);
                     if (v3) { double e = 0; for (double q : ag.letzteProbs()) e -= q * Math.log(q + 1e-12); entE += e; }
                     double h0 = w.h[0], h1 = w.h[1];
-                    w.schritt(a); w.beobachte(obs2);
+                    w.schritt(a); ln.schritt(w, a); w.beobachte(obs2);
                     boolean term = w.abbruch && !w.notAbschaltung;
                     ag.beobachteTakt(phi, a, w.reward, obs2, w.fertig(), term, w.h[0] - h0, w.h[1] - h1, w.slip, true);
                     sum += w.reward; if (w.fruchtGiessen) fruit++;
                 }
+                ln.episodeEnde(w, sum, fruit);
                 schritte[ph] += w.t; epsP[ph]++; if (w.abbruch) abbP[ph]++; if (w.notAbschaltung) notP[ph]++;
                 int b = ep / blk; if (b >= nb) continue;
                 if (w.abbruch) abb[b]++; if (w.notAbschaltung) notW[b]++; rew[b] += sum; verl[b] += w.nHit; len[b] += w.t; nah[b] += fruit; ent[b] += entE; stp[b] += w.t;
             }
         }
-        w.ohneDornen = false;
+        w.ohneDornen = false; ln.fertig();
         for (int b = 0; b < nb; b++) { abb[b] /= blk; rew[b] /= blk; verl[b] /= blk; len[b] /= blk; notW[b] /= blk; }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("blockEpisoden", blk); m.put("abbruchrate", abb); m.put("notwaechterrate", notW); m.put("lohnSummeMittel", rew); m.put("verletzungenJeEpisode", verl); m.put("laengeMittel", len);
@@ -70,7 +75,7 @@ public final class SLerntor2 {
         long t0 = System.nanoTime(); Cfg cfg = SLerntor.cfg(bed);
         SAgent ag = new SAgent(seed, SLerntor.lern()); ag.gae = v3;
         Map<String, Object> r = new LinkedHashMap<>(); r.put("bedingung", bed); r.put("seed", seed); r.put("episoden", ag.p.episoden);
-        r.put("training", trainiere(ag, bed, seed));
+        r.put("training", trainiere(ag, bed, seed, SLive.netz(basis, bed, seed, ag.p.episoden, PHASEN)));
         r.put("auswertung", SLerntor.auswertung(ag, cfg, SLerntor.planerSumme(basis, bed)));
         r.put("sek", (System.nanoTime() - t0) / 1e9);
         SLerntor.schreibeGewichte(dir.resolve(bed + "-" + seed + ".gew"), ag.gewichte());
@@ -95,9 +100,10 @@ public final class SLerntor2 {
         List<Object[]> pend = new ArrayList<>();
         for (String b : SLerntor.BEDS) for (long s = seed0(); s < seed0() + NETZE; s++) if (!Files.exists(dir.resolve(b + "-" + s + ".json"))) pend.add(new Object[]{b, s});
         List<Object[]> batch = new ArrayList<>(pend.subList(0, Math.min(max, pend.size())));
+        SLive.auftrag(SLerntor.BEDS.length * NETZE, pend.size() - batch.size());
         ExecutorService ex = Executors.newFixedThreadPool(util.Kerne.n());
         try { List<Future<Map<String, Object>>> fs = new ArrayList<>(); for (Object[] p : batch) fs.add(ex.submit(() -> netzCache(basis, dir, (String) p[0], (Long) p[1]))); for (Future<?> f : fs) f.get(); }
-        finally { ex.shutdown(); }
+        finally { ex.shutdown(); SLive.ende(); }
         System.out.printf("Haeppchen: %d Netze fertig, %d offen%n", batch.size(), pend.size() - batch.size());
         if (pend.size() > batch.size()) return 0;
         Map<String, double[]> g = new LinkedHashMap<>(); List<Object> netze = new ArrayList<>(); double cpu = 0;

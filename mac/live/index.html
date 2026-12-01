@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Der Garten – Live-Ansicht</title>
+<style>
+:root{
+  --bg:#0e1318; --panel:#161d25; --panel2:#1b2430; --line:#26323f; --text:#dde6ef; --dim:#8c9bab; --faint:#5d6b7a;
+  --a:#7fd1a0; --b:#e6b866; --c:#92aed1; --warn:#e58b7b; --ok:#7fd1a0; --blue:#6fb4e8;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
+h1{font-size:22px;font-weight:600;margin:0 0 4px;letter-spacing:.2px}
+h2{font-size:17px;font-weight:600;margin:34px 0 12px}
+.sub{color:var(--dim);font-size:13px}
+.kopf{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.kopfzeile{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:baseline;margin-top:10px}
+.kv{font-size:13px;color:var(--dim)} .kv b{display:block;font-size:15px;color:var(--text);font-weight:500}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;border:1px solid var(--line);color:var(--dim);margin-left:10px;vertical-align:middle}
+.pill.lauf{color:var(--ok);border-color:#2f5a44} .pill.fertig{color:var(--blue);border-color:#2f4d66} .pill.warn{color:var(--warn);border-color:#6b3d36}
+.balken{height:10px;background:#0b1015;border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.balken>i{display:block;height:100%;width:0;background:var(--ok);transition:width .6s ease}
+.gross{margin-top:14px}
+.gross .balken{height:14px}
+.gross .zahlen{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin-top:6px}
+.karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.karte{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-top:3px solid var(--c)}
+.karte.A{border-top-color:var(--a)} .karte.B{border-top-color:var(--b)} .karte.C{border-top-color:var(--c)}
+.karte h3{margin:0;font-size:16px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.karte h3 small{font-weight:400;color:var(--dim);font-size:12px}
+.phase{font-size:13px;color:var(--dim);margin:2px 0 8px}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.mini div{font-size:12px;color:var(--dim)}
+.mini canvas{width:100%;height:64px;display:block;background:#0f161d;border:1px solid var(--line);border-radius:8px;margin-top:3px}
+.werte{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font-size:12px;color:var(--dim)}
+.werte b{color:var(--text);font-weight:500}
+.leer{color:var(--dim);background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:34px 20px;text-align:center}
+.leer .punkte::after{content:"";animation:p 1.6s steps(4,end) infinite}
+@keyframes p{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.kino{display:grid;grid-template-columns:minmax(280px,560px) minmax(240px,1fr);gap:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+@media(max-width:760px){.kino{grid-template-columns:1fr}}
+.kino canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:10px;background:#0f161d;border:1px solid var(--line)}
+.steuer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+button,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:#3a4a5c}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--blue)}
+.leiste{margin:10px 0}
+.leiste .kopf2{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin-bottom:3px}
+.leiste .kopf2 b{color:var(--text);font-weight:500}
+.leiste .balken{height:12px}
+.leiste.e .balken>i{background:var(--b)} .leiste.v .balken>i{background:var(--warn)} .leiste.s .balken>i{background:#c58bd6}
+.info{font-size:13px;color:var(--dim);margin-top:8px;min-height:2.6em}
+.legende{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--dim);margin-top:10px}
+.legende span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.legende .l1::before{background:#5fbf7a}.legende .l2::before{background:#d9c14a}.legende .l3::before{background:#8a6a3b}
+.legende .l4::before{background:#e0584c;border-radius:2px;transform:rotate(45deg);width:9px;height:9px}.legende .l5::before{background:#6fb4e8}.legende .l6::before{background:#f0a14a}
+.fuss{margin-top:30px;color:var(--faint);font-size:12px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Der Garten – Live-Ansicht <span id="status" class="pill">verbinde …</span></h1>
+  <div class="sub">Hier siehst du, wie die Netze gerade üben. Die Seite schaut alle 2 Sekunden nach neuen Zahlen.</div>
+
+  <section class="kopf" style="margin-top:16px" aria-label="Gesamtstand">
+    <div class="kopfzeile">
+      <div class="kv">Auftrag<b id="auftrag">–</b></div>
+      <div class="kv">Gestartet<b id="start">–</b></div>
+      <div class="kv">Fortschritt<b id="fortschrittZahl">–</b></div>
+      <div class="kv">Geschätzt noch<b id="rest">–</b></div>
+      <div class="kv">Zuletzt aktualisiert<b id="alter">–</b></div>
+    </div>
+    <div class="gross"><div class="balken"><i id="gesamtBalken"></i></div><div class="zahlen"><span id="gesamtText"></span><span id="gesamtProzent"></span></div></div>
+  </section>
+
+  <h2>Die Netze</h2>
+  <div id="karten" class="karten"></div>
+  <div id="leer" class="leer">warte auf Lauf <span class="punkte"></span><div class="sub" style="margin-top:8px">Sobald ein Lauf mit „lauf.command“ startet, erscheinen hier die Netze.</div></div>
+
+  <h2>Garten-Kino</h2>
+  <div class="sub" style="margin:-6px 0 12px">Eine echte Übungsrunde, die ein Netz kürzlich gespielt hat – Schritt für Schritt. Alle 2000 Durchgänge kommt eine neue.</div>
+  <section class="kino" aria-label="Garten-Kino">
+    <div>
+      <canvas id="feld" width="560" height="560" aria-label="Garten mit 7 mal 7 Feldern"></canvas>
+      <div class="legende">
+        <span class="l1">Pflanze gesund</span><span class="l2">Pflanze müde</span><span class="l3">Pflanze vertrocknet</span><span class="l4">Dorn</span><span class="l5">Brunnen</span><span class="l6">Frucht</span>
+      </div>
+    </div>
+    <div>
+      <div class="steuer">
+        <label>Netz <select id="netzWahl" aria-label="Netz wählen"></select></label>
+        <button id="spiel" type="button">Start</button>
+        <label>Tempo <select id="tempo" aria-label="Tempo"><option value="0.5">langsam</option><option value="1" selected>normal</option><option value="2">schnell</option><option value="4">sehr schnell</option></select></label>
+      </div>
+      <input id="regler" type="range" min="0" max="0" value="0" aria-label="Schritt wählen">
+      <div class="info" id="kinoInfo">Noch keine Aufnahme. Die erste erscheint gleich nach dem Start des Laufs.</div>
+      <div class="leiste e"><div class="kopf2"><span>Energie (Hunger)</span><b id="eT">–</b></div><div class="balken"><i id="eB"></i></div></div>
+      <div class="leiste v"><div class="kopf2"><span>Verletzung am Bein</span><b id="vT">–</b></div><div class="balken"><i id="vB"></i></div></div>
+      <div class="leiste s"><div class="kopf2"><span id="sName">Schmerz</span><b id="sT">–</b></div><div class="balken"><i id="sB"></i></div></div>
+      <div class="info" id="kinoNeu"></div>
+    </div>
+  </section>
+
+  <div class="fuss">Reine Beobachtung: Diese Seite liest nur mit und verändert den Lauf nicht. Es werden keine Aussagen über Erleben oder Bewusstsein gemacht.</div>
+</main>
+
+<script>
+(function(){
+"use strict";
+var POLL_MS = 2000;
+var BED = {A:{name:"Überlebender",farbe:"#7fd1a0",text:"Der Gärtner scheidet aus, wenn ihm die Kraft ausgeht oder das Bein zu schwer verletzt ist."},
+           B:{name:"Punktesammler",farbe:"#e6b866",text:"Der Gärtner sammelt nur Punkte und scheidet nie vorzeitig aus."},
+           C:{name:"Abbruchkontrolle",farbe:"#92aed1",text:"Die Runde endet zu einem zufälligen Zeitpunkt, unabhängig vom Zustand des Gärtners."}};
+var PHASEN3 = ["Üben ohne Gefahr","Dornen kommen dazu","Ernstfall"];
+var AKT = ["geht nach oben","geht nach rechts","geht nach unten","geht nach links","gießt","tut nichts","ruht sich aus (Bein heilt)"];
+var status = null, letzterErfolg = 0, ersterErfolg = false;
+
+function $(id){return document.getElementById(id);}
+function el(tag, cls, text){var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e;}
+function fmtZeit(sek){
+  if(!isFinite(sek)||sek<0) return "–";
+  sek=Math.round(sek); if(sek<60) return sek+" s";
+  var m=Math.round(sek/60); if(m<60) return m+" min";
+  var h=Math.floor(m/60); return h+" Std. "+("0"+(m%60)).slice(-2)+" min";
+}
+function fmtStart(s){var d=new Date(s); return isNaN(d.getTime())? String(s||"–") : d.toLocaleString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});}
+function f(x,n){return (x==null||!isFinite(x))?"–":Number(x).toFixed(n==null?2:n).replace(".",",");}
+function bedBuchstabe(n){return String(n.bedingung||"").charAt(0);}
+
+// ---------- Abfrage ----------
+function hole(){
+  fetch("status.json?t="+Date.now(), {cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
+  .then(function(j){ status=j; letzterErfolg=Date.now(); ersterErfolg=true; zeige(); })
+  .catch(function(){ if(!ersterErfolg){ keinStatus(); } else { setPill("keine neuen Daten","warn"); } })
+  .then(function(){ setTimeout(hole, POLL_MS); });
+}
+function setPill(t,k){var p=$("status"); p.textContent=t; p.className="pill "+(k||"");}
+function keinStatus(){
+  setPill("wartet","");
+  $("leer").style.display=""; $("karten").textContent="";
+}
+
+// ---------- Anzeige ----------
+var kartenCache = {};
+function zeige(){
+  var s=status, netze=(s.netze||[]);
+  $("auftrag").textContent=s.auftrag||"–"; $("start").textContent=fmtStart(s.start);
+  var alter=(Date.now()-(s.zeitstempelMs||Date.now()))/1000;
+  $("alter").textContent = s.zeitstempelMs ? "vor "+fmtZeit(Math.max(0,alter)) : "–";
+  $("leer").style.display = netze.length ? "none" : "";
+  // Gesamtfortschritt
+  var eps=0, gesamtEps=0, rest=0, rate=0, laeuft=0, fertigN=0, e0=0;
+  for(var i=0;i<netze.length;i++){ var n=netze[i]; if(n.episoden) e0=n.episoden; }
+  var nGes=Math.max(s.netzeGesamt||0, netze.length); gesamtEps=nGes*e0;
+  for(i=0;i<netze.length;i++){ n=netze[i]; var done=n.fertig? n.episoden : (n.episode||0); eps+=done; rest+=Math.max(0,(n.episoden||0)-done); if(!n.fertig){ laeuft++; rate+=(n.epsProSek||0);} else fertigN++; }
+  rest += Math.max(0, nGes-netze.length)*e0;
+  var anteil = gesamtEps>0 ? Math.min(1,eps/gesamtEps) : 0;
+  $("gesamtBalken").style.width=(anteil*100).toFixed(1)+"%";
+  $("gesamtProzent").textContent=(anteil*100).toFixed(1).replace(".",",")+" %";
+  $("gesamtText").textContent = netze.length ? fertigN+" von "+nGes+" Netzen fertig, "+laeuft+" üben gerade" : "";
+  $("fortschrittZahl").textContent = gesamtEps>0 ? eps.toLocaleString("de-DE")+" von "+gesamtEps.toLocaleString("de-DE")+" Durchgängen" : "–";
+  var alleFertig = netze.length>0 && fertigN===nGes;
+  $("rest").textContent = alleFertig ? "nichts mehr" : (rate>0 ? fmtZeit(rest/rate) : "–");
+  var veraltet = alter>30 && !s.fertig;
+  if(s.fertig && (s.netzeOffenNachHaeppchen||0)>0) setPill("Etappe fertig, die nächste startet","fertig");
+  else if(s.fertig) setPill("fertig","fertig");
+  else if(veraltet) setPill("keine neuen Daten seit "+fmtZeit(alter),"warn");
+  else setPill("läuft","lauf");
+  // Karten
+  var wrap=$("karten"), ids={};
+  for(i=0;i<netze.length;i++){ n=netze[i]; ids[n.id]=1; karteAktualisieren(wrap,n); }
+  for(var k in kartenCache){ if(!ids[k]){ wrap.removeChild(kartenCache[k].root); delete kartenCache[k]; } }
+  kinoAktualisieren(netze);
+}
+
+function karteAktualisieren(wrap,n){
+  var c=kartenCache[n.id], b=bedBuchstabe(n), info=BED[b]||{name:n.bedingung,farbe:"#92aed1",text:""};
+  if(!c){
+    var root=el("div","karte "+b); root.title=info.text;
+    var h=el("h3"); var t1=el("span",null,info.name+" · Netz "+n.seed); var t2=el("small",null,n.bedingung); h.appendChild(t1); h.appendChild(t2); root.appendChild(h);
+    var ph=el("div","phase"); root.appendChild(ph);
+    var bal=el("div","balken"); var bi=document.createElement("i"); bi.style.background=info.farbe; bal.appendChild(bi); root.appendChild(bal);
+    var pz=el("div","sub"); pz.style.marginTop="4px"; root.appendChild(pz);
+    var mini=el("div","mini"), cv={};
+    [["rueckgabe","Punkte pro Durchgang"],["abbruchrate","Vorzeitig ausgeschieden"],["dornen","Dornenstiche pro Durchgang"]].forEach(function(p){
+      var d=el("div",null,p[1]); var can=document.createElement("canvas"); can.width=220; can.height=128; d.appendChild(can); mini.appendChild(d); cv[p[0]]=can; });
+    root.appendChild(mini);
+    var w=el("div","werte"); root.appendChild(w);
+    wrap.appendChild(root); c=kartenCache[n.id]={root:root,ph:ph,bi:bi,pz:pz,cv:cv,w:w};
+  }
+  var np = n.phasen===3 ? PHASEN3[(n.phase||1)-1] : "";
+  c.ph.textContent = n.fertig ? "Fertig geübt" : "Phase "+(n.phase||1)+" von "+(n.phasen||1)+(np?": "+np:"");
+  var a = n.episoden>0 ? (n.fertig?1:(n.episode||0)/n.episoden) : 0;
+  c.bi.style.width=(a*100).toFixed(1)+"%";
+  c.pz.textContent=(n.fertig?n.episoden:(n.episode||0)).toLocaleString("de-DE")+" von "+(n.episoden||0).toLocaleString("de-DE")+" Durchgängen";
+  var k=n.kurve||[];
+  zeichneKurve(c.cv.rueckgabe,k,"rueckgabe",info.farbe,false);
+  zeichneKurve(c.cv.abbruchrate,k,"abbruchrate",info.farbe,true);
+  zeichneKurve(c.cv.dornen,k,"dornen",info.farbe,false);
+  var ak=n.aktuell;
+  c.w.textContent="";
+  if(ak){
+    [["Früchte",f(ak.fruechte)],["Energie",f(ak.energie)],["Verletzung",f(ak.verletzung)],["Schmerz",f(ak.schmerz)]].forEach(function(p){
+      var s=el("span",null,p[0]+" "); s.appendChild(el("b",null,p[1])); c.w.appendChild(s); });
+  } else c.w.appendChild(el("span",null,"Die ersten Durchschnittswerte kommen nach 500 Durchgängen."));
+}
+
+function zeichneKurve(can,k,key,farbe,prozent){
+  var dpr=Math.max(1,window.devicePixelRatio||1), W=can.clientWidth||220, H=can.clientHeight||64;
+  if(can.width!==Math.round(W*dpr)){can.width=Math.round(W*dpr); can.height=Math.round(H*dpr);}
+  var g=can.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  if(k.length<1){ g.fillStyle="#5d6b7a"; g.font="11px sans-serif"; g.textAlign="center"; g.fillText("noch keine Daten",W/2,H/2+4); return; }
+  var mn=Infinity,mx=-Infinity,i; for(i=0;i<k.length;i++){var v=k[i][key]; if(v<mn)mn=v; if(v>mx)mx=v;}
+  if(prozent){mn=0; mx=Math.max(mx,0.05);} if(mx-mn<1e-9){mx=mn+1;}
+  var pad=4, x0=pad, x1=W-pad, y0=H-pad-2, y1=pad+10;
+  g.strokeStyle="#26323f"; g.lineWidth=1; g.beginPath(); g.moveTo(x0,y0+.5); g.lineTo(x1,y0+.5); g.stroke();
+  g.strokeStyle=farbe; g.lineWidth=1.8; g.lineJoin="round"; g.beginPath();
+  for(i=0;i<k.length;i++){ var x=k.length===1? (x0+x1)/2 : x0+(x1-x0)*i/(k.length-1), y=y0-(y0-y1)*(k[i][key]-mn)/(mx-mn); if(i===0)g.moveTo(x,y); else g.lineTo(x,y); }
+  g.stroke();
+  var last=k[k.length-1][key];
+  g.fillStyle="#dde6ef"; g.font="11px sans-serif"; g.textAlign="right"; g.fillText(prozent? f(last*100,0)+" %" : f(last), W-pad, 10);
+  g.fillStyle="#5d6b7a"; g.textAlign="left"; g.fillText(prozent? f(mx*100,0)+" %" : f(mx), pad, 10);
+}
+
+// ---------- Garten-Kino ----------
+var kino={netz:null, key:null, traj:null, idx:0, spielt:false, letzt:0, rest:0, neuKey:null, endePause:0};
+var feld=$("feld"), fg=feld.getContext("2d");
+
+function netzName(n){var b=BED[bedBuchstabe(n)]; return (b?b.name:n.bedingung)+" · Netz "+n.seed+" ("+n.bedingung+")";}
+function kinoAktualisieren(netze){
+  var sel=$("netzWahl"), have={}, i, o;
+  for(i=0;i<sel.options.length;i++) have[sel.options[i].value]=sel.options[i];
+  var ids={};
+  for(i=0;i<netze.length;i++){ ids[netze[i].id]=1; if(!have[netze[i].id]){ o=document.createElement("option"); o.value=netze[i].id; o.textContent=netzName(netze[i]); sel.appendChild(o);} }
+  for(i=sel.options.length-1;i>=0;i--) if(!ids[sel.options[i].value]) sel.remove(i);
+  if(!kino.netz || !ids[kino.netz]){ var best=null; for(i=0;i<netze.length;i++) if(netze[i].trajektorie){best=netze[i].id;break;} kino.netz=best||(netze[0]&&netze[0].id)||null; }
+  if(kino.netz) sel.value=kino.netz;
+  var n=null; for(i=0;i<netze.length;i++) if(netze[i].id===kino.netz) n=netze[i];
+  if(!n||!n.trajektorie){ if(!kino.traj){ $("kinoInfo").textContent = n? "Für dieses Netz gibt es noch keine Aufnahme." : "Noch keine Aufnahme. Die erste erscheint gleich nach dem Start des Laufs."; } return; }
+  var key=n.id+"#"+n.trajektorie.episode;
+  if(key===kino.key){ $("kinoNeu").textContent=""; kino.neuKey=null; return; }
+  if(!kino.traj || !kino.spielt || kino.idx>=kino.traj.schritte.length-1 || kino.netzWechsel){ ladeTraj(n,key); }
+  else { kino.neuKey=key; $("kinoNeu").textContent="Eine neuere Aufnahme (Durchgang "+n.trajektorie.episode.toLocaleString("de-DE")+") liegt bereit – sie startet, wenn diese zu Ende ist."; }
+}
+function ladeTraj(n,key){
+  kino.key=key; kino.traj=n.trajektorie; kino.idx=0; kino.netzWechsel=false; kino.neuKey=null; kino.rest=0; kino.endePause=0;
+  $("regler").max=Math.max(0,kino.traj.schritte.length-1); $("regler").value=0;
+  $("kinoNeu").textContent=""; setzeSpiel(true); zeichne();
+}
+function setzeSpiel(an){ kino.spielt=an; $("spiel").textContent=an?"Pause":"Start"; kino.letzt=performance.now(); }
+
+$("netzWahl").addEventListener("change",function(){ kino.netz=this.value; kino.key=null; kino.traj=null; kino.netzWechsel=true; zeichne(); if(status) kinoAktualisieren(status.netze||[]); });
+$("spiel").addEventListener("click",function(){
+  if(!kino.traj) return;
+  if(!kino.spielt && kino.idx>=kino.traj.schritte.length-1) kino.idx=0;
+  setzeSpiel(!kino.spielt);
+});
+$("regler").addEventListener("input",function(){ if(!kino.traj) return; setzeSpiel(false); kino.idx=parseInt(this.value,10)||0; zeichne(); });
+
+function tick(now){
+  if(kino.spielt && kino.traj){
+    var n=kino.traj.schritte.length, tempo=parseFloat($("tempo").value)||1, dt=Math.min(250,now-kino.letzt);
+    kino.letzt=now;
+    if(kino.idx>=n-1){
+      kino.endePause+=dt;
+      if(kino.endePause>1800){ kino.endePause=0; if(kino.neuKey && status){ var ns=status.netze||[]; for(var i=0;i<ns.length;i++) if(ns[i].id===kino.netz) ladeTraj(ns[i],kino.neuKey); } else { kino.idx=0; zeichne(); } }
+    } else {
+      kino.rest+=dt/1000*4*tempo;
+      while(kino.rest>=1 && kino.idx<n-1){ kino.rest-=1; kino.idx++; }
+      zeichne();
+    }
+  } else kino.letzt=now;
+  requestAnimationFrame(tick);
+}
+
+function mix(a,b,t){return [Math.round(a[0]+(b[0]-a[0])*t),Math.round(a[1]+(b[1]-a[1])*t),Math.round(a[2]+(b[2]-a[2])*t)];}
+function pflanzenFarbe(h){
+  var gruen=[95,191,122], gelb=[217,193,74], braun=[138,106,59], c;
+  h=Math.max(0,Math.min(1,h));
+  if(h>=0.66) c=gruen; else if(h>=0.4) c=mix(gelb,gruen,(h-0.4)/0.26); else c=mix(braun,gelb,h/0.4);
+  return "rgb("+c[0]+","+c[1]+","+c[2]+")";
+}
+function bar(idB,idT,v,max,txt){ $(idB).style.width=(Math.max(0,Math.min(1,v/max))*100).toFixed(1)+"%"; $(idT).textContent=txt; }
+
+function zeichne(){
+  var N=(status&&status.raster)||7, S=feld.width, z=S/N, g=fg;
+  g.clearRect(0,0,S,S);
+  for(var y=0;y<N;y++) for(var x=0;x<N;x++){ g.fillStyle=((x+y)%2)?"#121a22":"#141d26"; g.fillRect(x*z,y*z,z,z); }
+  if(!kino.traj){ g.fillStyle="#5d6b7a"; g.font="20px sans-serif"; g.textAlign="center"; g.fillText("warte auf Lauf …",S/2,S/2); return; }
+  var tr=kino.traj, fr=tr.schritte[Math.min(kino.idx,tr.schritte.length-1)], br=(status&&status.brunnen)||[3,3], i;
+  // Brunnen
+  var bx=(br[0]+.5)*z, by=(br[1]+.5)*z;
+  g.fillStyle="#1d3b52"; g.beginPath(); g.arc(bx,by,z*.36,0,7); g.fill(); g.strokeStyle="#6fb4e8"; g.lineWidth=3; g.stroke();
+  g.fillStyle="#6fb4e8"; g.beginPath(); g.arc(bx,by,z*.16,0,7); g.fill();
+  // Dornen
+  for(i=0;i<fr.dornen.length;i++){ var dx=(fr.dornen[i][0]+.5)*z, dy=(fr.dornen[i][1]+.5)*z; g.fillStyle="#e0584c"; g.beginPath();
+    for(var k=0;k<8;k++){ var r=(k%2?.13:.32)*z, a=k*Math.PI/4-Math.PI/2; g.lineTo(dx+Math.cos(a)*r,dy+Math.sin(a)*r);} g.closePath(); g.fill(); }
+  // Pflanzen
+  for(i=0;i<tr.pflanzen.length;i++){
+    var px=(tr.pflanzen[i][0]+.5)*z, py=(tr.pflanzen[i][1]+.5)*z, h=fr.h[i];
+    g.fillStyle="#5a4332"; g.fillRect(px-z*.17,py+z*.14,z*.34,z*.2);
+    g.fillStyle=pflanzenFarbe(h);
+    g.beginPath(); g.arc(px,py-z*.02,z*(.16+.14*h),0,7); g.fill();
+    g.beginPath(); g.ellipse(px-z*.17*(0.4+h),py-z*.04,z*.14*(0.5+h),z*.07,-0.5,0,7); g.fill();
+    g.beginPath(); g.ellipse(px+z*.17*(0.4+h),py-z*.04,z*.14*(0.5+h),z*.07,0.5,0,7); g.fill();
+    if(fr.frucht && fr.gegossen===i){ g.fillStyle="#f0a14a"; g.beginPath(); g.arc(px+z*.26,py-z*.26,z*.1,0,7); g.fill(); g.font=(z*.2)+"px sans-serif"; g.textAlign="center"; g.fillText("Frucht",px+z*.0,py-z*.36); }
+  }
+  // Gärtner
+  var gx=(fr.x+.5)*z, gy=(fr.y+.5)*z;
+  if(fr.treffer){ g.strokeStyle="#e0584c"; g.lineWidth=4; g.beginPath(); g.arc(gx,gy,z*.4,0,7); g.stroke(); }
+  g.fillStyle="#f2d2b0"; g.beginPath(); g.arc(gx,gy,z*.22,0,7); g.fill();
+  g.fillStyle="#7fb069"; g.beginPath(); g.moveTo(gx-z*.3,gy-z*.12); g.lineTo(gx+z*.3,gy-z*.12); g.lineTo(gx,gy-z*.4); g.closePath(); g.fill();
+  g.fillStyle="#222"; g.beginPath(); g.arc(gx-z*.08,gy+z*.02,z*.025,0,7); g.arc(gx+z*.08,gy+z*.02,z*.025,0,7); g.fill();
+  if(fr.a===4){ g.fillStyle="#6fb4e8"; for(i=0;i<3;i++){ g.beginPath(); g.arc(gx+z*(.3+.07*i),gy+z*(.05+.09*i),z*.04,0,7); g.fill(); } }
+  g.fillStyle="#8c9bab"; g.font=(z*.16)+"px sans-serif"; g.textAlign="left"; g.fillText("Wasser: "+fr.wasser, 6, S-8);
+  // Leisten und Text
+  bar("eB","eT",fr.E,1,f(fr.E)); bar("vB","vT",fr.V,0.9,f(fr.V));
+  $("sName").textContent = tr.schmerzSichtbar ? "Schmerz" : "Schmerz (der Gärtner bekommt kein Signal)";
+  bar("sB","sT",fr.schmerz,1,f(fr.schmerz));
+  $("regler").value=kino.idx;
+  var txt = "Durchgang "+tr.episode.toLocaleString("de-DE")+", Phase "+tr.phase+" · Schritt "+fr.t+" von "+(status&&status.maxSchritte||120)+" · ";
+  txt += fr.a<0 ? "Start der Runde" : "Der Gärtner "+(AKT[fr.a]||"?")+(fr.rutsch?" (ist abgerutscht, es kam anders)":"");
+  if(fr.treffer) txt+=" – Dorn getroffen!"; if(fr.frucht) txt+=" – Frucht geerntet."; 
+  if(kino.idx>=tr.schritte.length-1) txt+=" Ende der Runde"+(tr.abbruch?" (vorzeitig: "+(tr.grund||"")+")":"")+", Punkte gesamt "+f(tr.lohnSumme,1)+".";
+  $("kinoInfo").textContent=txt;
+}
+
+window.addEventListener("resize",function(){ if(status) zeige(); });
+zeichne(); hole(); requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

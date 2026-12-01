@@ -6,6 +6,20 @@ NAME=$(tr -c 'A-Za-z0-9\n' '_' < mac/auftrag.txt | head -1 | cut -c1-40)
 LOG="mac/log/$(date +%Y-%m-%d_%H%M%S)-$NAME.log"
 CMD=$(head -1 mac/auftrag.txt)
 NCPU=$(sysctl -n hw.ncpu); KERNE=$((NCPU > 1 ? NCPU - 1 : 1)); export GARTEN_KERNE=$KERNE
+# Live-Ansicht (nur Mitlesen, aendert keine Ergebnisse): GARTEN_LIVE=1, kleiner Webserver nur auf 127.0.0.1
+export GARTEN_LIVE=1
+export GARTEN_START=$(date -u +%Y-%m-%dT%H:%M:%SZ) GARTEN_AUFTRAG="$CMD"
+mkdir -p mac/live; rm -f mac/live/status.json
+LIVE_PID=""
+if command -v python3 >/dev/null 2>&1; then
+  python3 -m http.server 8765 --bind 127.0.0.1 --directory "$PWD/mac/live" >/dev/null 2>&1 &
+  LIVE_PID=$!
+  trap '[ -n "$LIVE_PID" ] && kill "$LIVE_PID" 2>/dev/null' EXIT
+  open http://localhost:8765/
+  echo "Live-Ansicht: http://localhost:8765/"
+else
+  echo "WARNUNG: python3 fehlt - keine Live-Ansicht (der Lauf startet trotzdem)."
+fi
 {
 echo "Auftrag: $CMD"
 echo "Git-Hash: $(git rev-parse HEAD 2>/dev/null) $(git status --porcelain 2>/dev/null | head -1 | sed 's/.*/(ungespeicherte Aenderungen!)/')"

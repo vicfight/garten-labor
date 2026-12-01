@@ -4,6 +4,7 @@ import selbst.SK.*;
 import util.Episodenspeicher;
 import util.Rng;
 
+import java.util.Map;
 import java.util.function.BiConsumer;
 
 /** Tests Selbsterhaltung S1: Energie, Abbruchregeln A/B/C, Schmerzbedingungen P0-P4, Schmerzdynamik, Notwaechter, Wahrgenommenes, Planerbausteine. */
@@ -151,6 +152,24 @@ public final class STests {
         long summe = 0; for (Object o : sp) summe += (Long) o;
         c.accept(ar[0] == 0 && Math.abs(ar[1] - (Long) nw2.get(1) / 10.0) < 1e-12 && (Long) sp.get(0) == 10L * SK.T, "S1 Lerntor v2: kein Abbruch in Phase 1/2 (ausser Notwaechter), Phase 1 volle Laenge");
         c.accept(summe == (Long) t2.get("trainingsschritteGesamt") && (Long) sp.get(1) <= 10L * SK.T && (Long) sp.get(2) <= 10L * SK.T && (Long) sp.get(2) > 0, "S1 Lerntor v2: Schrittzaehlung je Phase und gesamt konsistent");
+        // ---- Live-Ansicht: liest nur mit, aendert nichts (bitgleich mit/ohne), schreibt status.json ----
+        try {
+            regulation.RAgent.Lern ll = new regulation.RAgent.Lern(); ll.episoden = 60; ll.spuren = true; ll.lehrplan = true;
+            boolean v3alt = SLerntor2.v3; SLerntor2.v3 = true;
+            SAgent l0 = new SAgent(8040, ll); String j0 = util.Json.schreibe(SLerntor2.trainiere(l0, "A-P0", 8040)); double[] lg0 = l0.gewichte();
+            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("garten-live-test");
+            SLive.testModus(true, dir, 10, 20);
+            SAgent l1 = new SAgent(8040, ll); SLive.Netz lnz = SLive.netz(dir, "A-P0", 8040, 60, 3);
+            String j1 = util.Json.schreibe(SLerntor2.trainiere(l1, "A-P0", 8040, lnz)); double[] lg1 = l1.gewichte();
+            SLive.auftrag(8, 7); SLive.ende();
+            Map<String, Object> st = util.Json.obj(util.Json.lies(java.nio.file.Files.readString(dir.resolve("status.json"), java.nio.charset.StandardCharsets.UTF_8)));
+            SLive.testModus(false, dir, 500, 2000); SLerntor2.v3 = v3alt;
+            c.accept(j0.equals(j1) && java.util.Arrays.equals(lg0, lg1), "S1 Live: Trainingsergebnis und Gewichte bitgleich mit/ohne Live-Ansicht");
+            Map<String, Object> n0 = util.Json.obj(util.Json.liste(st.get("netze")).get(0));
+            c.accept(Boolean.TRUE.equals(st.get("fertig")) && util.Json.liste(st.get("netze")).size() == 1 && ((Number) n0.get("episode")).intValue() == 60 && util.Json.liste(n0.get("kurve")).size() == 6
+                    && util.Json.obj(n0.get("trajektorie")) != null && util.Json.liste(util.Json.obj(n0.get("trajektorie")).get("schritte")).size() > 1 && !java.nio.file.Files.exists(dir.resolve("status.json.tmp")), "S1 Live: status.json atomar geschrieben (fertig, Kurve je Fenster, Trajektorie)");
+        } catch (java.io.IOException e) { c.accept(false, "S1 Live: " + e); }
+        c.accept(SLive.netz(java.nio.file.Paths.get("."), "A-P0", 1, 10, 3) == SLive.AUS, "S1 Live: ohne GARTEN_LIVE=1 Leerlauf-Melder");
         // ---- Versuch 3 Diagnose ----
         regulation.RAgent.Lern l3 = new regulation.RAgent.Lern(); l3.episoden = 8; l3.spuren = true; l3.lehrplan = true;
         SAgent dg1 = new SAgent(8020, l3), dg2 = new SAgent(8020, l3); dg2.diag = new SAgent.Diag();

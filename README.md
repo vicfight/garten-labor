@@ -125,6 +125,14 @@ Vorschläge (nicht eingefroren): Z-Schwelle = 1,06 (obere 95-%-Grenze RK0/RU); L
 5. Am Ende steht „FERTIG“ im Fenster. Alles Wichtige (Git-Stand, Kernzahl, Start und Ende, Prüfsumme der Kriterien) steht zusätzlich in `mac/log/`.
 6. Ergebnisse liegen in den Ordnern `besitz/` bzw. `regulation/`; bitte alles per Git zurückspielen. Die Kernzahl ändert die Ergebnisse nicht (Test: gleiche Seeds mit 1 und 3 Kernen sind bitgleich).
 
+### Live-Ansicht
+
+`mac/lauf.command` startet zusätzlich einen kleinen Webserver (nur `127.0.0.1:8765`, braucht `python3`; fehlt es, gibt es nur eine Warnung) und öffnet `http://localhost:8765/`. Dort sieht man im Browser, wie die Netze der Stufe Selbsterhaltung (`selbst --s1-lerntor-v2` / `-v3`) trainieren: Gesamtfortschritt und Restzeit, je Netz eine Karte mit Lernkurven (Punkte, vorzeitiges Ausscheiden, Dornenstiche, alle 500 Durchgänge) und ein „Garten-Kino“, das alle 2000 Durchgänge eine echte Trainingsrunde Schritt für Schritt abspielt.
+
+- Technik: Klasse `selbst.SLive`, nur aktiv mit `GARTEN_LIVE=1` (sonst Leerlauf-Aufrufe ohne Wirkung). Ein Daemon-Thread schreibt alle 2 s `mac/live/status.json` atomar; `mac/live/index.html` (eine Datei, ohne externe Abhängigkeiten) fragt sie alle 2 s ab. `status.json` ist in `.gitignore`, `index.html` ist eingecheckt.
+- Reproduzierbarkeit: Die Live-Ansicht liest nur mit (kein Zufallsgenerator, keine Änderung an Welt, Agent oder Rechnung); Trajektorien stammen aus dem echten Trainingsablauf. Belegt durch Test (`S1 Live: ... bitgleich`) und durch einen Lauf von `--s1-lerntor-v3` (600 Episoden, 8 Netze) mit und ohne `GARTEN_LIVE=1`: Ergebnis-JSONs (ohne die Zeitangabe `sek`) und Gewichtsdateien sind bitgleich. `./run.sh repro` unverändert `a5c09f74…fb40`.
+- Von Hand ansehen: `GARTEN_LIVE=1 ./run.sh selbst --s1-lerntor-v3 --max 2` und in einem zweiten Terminal `python3 -m http.server 8765 --bind 127.0.0.1 --directory mac/live`. Nur Lerntor v2/v3 melden an die Live-Ansicht (Lerntor v1 und Diagnose nicht).
+
 ### Regulationsprobe Versuch 3 und 4
 
 **Versuch 3** (`regulation/v3/`): gescheitert am Lerntor. Lehrplan (30 % feste, 70 % geloste Rollen), Gewinnanteil als Lernmaß, 20000 Episoden, Seeds 4020–4023: Variante A Median 0,114, Variante B −0,015 (Tor ≥ 0,30).
