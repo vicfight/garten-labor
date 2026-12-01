@@ -400,8 +400,8 @@ function theseZeigen(){
   var u=$("theseUrteil");
   if(!haupt.length){ u.innerHTML='<span class="urteil offen">noch keine fertigen Paare Überlebender/Punktesammler</span> <span class="sub">Die Punktesammler rechnen nach den Überlebenden.</span>'; return; }
   var n=0,pr=0; haupt.forEach(function(x){ n+=x.n; pr+=x.pr*x.n; }); pr/=n;
-  var kl = pr>=0.9? "pro" : (pr<=0.1? "contra" : "offen");
-  var txt = kl==="pro"? "Zwischenstand spricht für die These" : (kl==="contra"? "Zwischenstand spricht gegen die These" : "Zwischenstand: noch offen");
+  var kl = n<6? "offen" : (pr>=0.9? "pro" : (pr<=0.1? "contra" : "offen"));
+  var txt = n<6? "Zu wenige Paare für eine Richtung (mindestens 6)" : (kl==="pro"? "Zwischenstand spricht für die These" : (kl==="contra"? "Zwischenstand spricht gegen die These" : "Zwischenstand: noch offen"));
   u.innerHTML='<span class="urteil '+kl+'">'+txt+' · Hauptmaß '+f(pr*100,0)+' %</span> <span class="sub">('+n+' fertige Paare über '+haupt.length+' Schmerzbedingung'+(haupt.length>1?'en':'')+')</span>';
 }
 $("tFilter").addEventListener("change",function(){ blickZeigen(); theseZeigen(); });
