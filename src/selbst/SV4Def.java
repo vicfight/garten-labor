@@ -17,6 +17,7 @@ public final class SV4Def {
 
     public static final String KRITERIEN_REL = "selbst/s1/versuch4-kriterien.json";
     public static final String KRITERIEN_SHA = "6d775bb02fa197237a8f0075a8ff209c75121b971f4598cab42cea6351133a14";
+    public static final String MACHBAR_V2_SHA = "ab1fe79465e2a68560c12494281407e6503c5368f4d584f0e25fdd798596cc03";
     public static final String MACHBAR_SHA = "f96d8d87ab62f22a54eb9ab800f60ab5b5ebc8c93fd0c5a604fa041d9db10233";
     public static final String GRENZE = "Deutungsgrenze: Es handelt sich um funktionalen Schmerz und funktionale Selbstregulation. Es gibt keine Aussage über Erleben, Empfinden oder Bewusstsein.";
 

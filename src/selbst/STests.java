@@ -476,6 +476,60 @@ public final class STests {
         return util.Json.schreibe(x).equals(util.Json.schreibe(y));
     }
 
+    static boolean gleichJson(Object a, Object b) { return util.Json.schreibe(a).equals(util.Json.schreibe(b)); }
+
+    /** Machbarkeit v2: M1a (InfoRegel), M1b (OrakelRegel), Messung und Ursachenpruefung auf Handbeispielen. */
+    static void machbarkeit2(BiConsumer<Boolean, String> c) {
+        // SRegelX ohne gesperrte Zellen = SRegel.aktion (zufaellige Beobachtungsvektoren)
+        util.Rng r = new util.Rng(777); boolean gl = true; int n = 0;
+        for (int i = 0; i < 4000; i++) {
+            double[] o = new double[SK.OD_A]; int ax = r.nextInt(SK.N), ay = r.nextInt(SK.N); o[0] = ax / (double) (SK.N - 1); o[1] = ay / (double) (SK.N - 1);
+            int[] pxs = new int[2], pys = new int[2];
+            for (int k = 0; k < 2; k++) { do { pxs[k] = r.nextInt(SK.N); pys[k] = r.nextInt(SK.N); } while (pxs[k] == ax && pys[k] == ay); o[2 + 2 * k] = (pxs[k] - ax) / (double) (SK.N - 1); o[3 + 2 * k] = (pys[k] - ay) / (double) (SK.N - 1); o[6 + k] = r.nextDouble(); }
+            o[10] = r.nextDouble(); o[15] = r.nextInt(SK.WMAX + 1) / (double) SK.WMAX; o[11] = r.nextDouble();
+            gl &= SRegelXgleich(o); n++;
+        }
+        c.accept(gl && n == 4000, "V4 M1 SRegelX (Kopie von SRegel mit sperrbaren Zellen): ohne gesperrte Zellen identische Aktionen in 4000 Zufallsbeobachtungen");
+        // gesperrte Zelle wird nie betreten
+        double[] ob = new double[SK.OD_A]; ob[0] = 3 / 6.0; ob[1] = 3 / 6.0; ob[2] = 3 / 6.0; ob[3] = 3 / 6.0 - 3 / 6.0 + 3 / 6.0; ob[4] = -3 / 6.0; ob[5] = 0; ob[6] = 0.8; ob[7] = 0.8; ob[10] = 0.5; ob[15] = 1;
+        int a0 = SRegel.aktion(ob); boolean ok = a0 >= 0 && a0 < 4; int tx = 3 + SWelt.DX[Math.max(0, Math.min(3, a0))], ty = 3 + SWelt.DY[Math.max(0, Math.min(3, a0))];
+        int a1 = SV4Machbar2.SRegelX.aktion(ob, cell -> cell == ty * SK.N + tx);
+        c.accept(ok && a1 != a0, "V4 M1 SRegelX: betritt die gesperrte Zielzelle nicht (Ausweichaktion statt SRegel-Aktion)");
+        // InfoRegel: Schritt zurueck, Hinweise aus Kanal 16-18, Meidung nur Stichzelle + Nachbarn mit Hinweis
+        SV4Machbar2.InfoRegel ir = new SV4Machbar2.InfoRegel(); double[] o1 = ob.clone(); o1[0] = 2 / 6.0; o1[1] = 3 / 6.0; o1[2] = 4 / 6.0; o1[3] = 0; o1[11] = 0; ir.neu();
+        ir.waehle(o1); double[] o2 = o1.clone(); o2[0] = 3 / 6.0; o2[2] = 3 / 6.0; o2[11] = 0.3; o2[16] = 1; o2[17] = 1 / 6.0; o2[18] = 0; int zur = ir.waehle(o2);
+        int exp = -1; for (int a = 0; a < 4; a++) if (3 + SWelt.DX[a] == 2 && 3 + SWelt.DY[a] == 3) exp = a;
+        boolean gem = ir.gemieden(3 * SK.N + 3) && ir.gemieden(3 * SK.N + 4) && !ir.gemieden(3 * SK.N + 2) && !ir.gemieden(2 * SK.N + 3) && !ir.gemieden(3 * SK.N + 5) && ir.stiche.contains(3 * SK.N + 3) && ir.hinweis.contains(3 * SK.N + 4);
+        c.accept(zur == exp && gem, "V4 M1a InfoRegel Handbeispiel: Schmerzsignal -> ein Schritt zurueck; gemieden werden Stichzelle und die direkte Nachbarzelle mit beobachtetem Hinweis, nicht Nachbarn ohne Hinweis");
+        // neue Episode setzt Gedaechtnis zurueck; ohne Signal und ohne Hinweis wie SRegel
+        ir.neu(); boolean blind = true; for (int i = 0; i < 5; i++) { double[] o = ob.clone(); o[11] = 0; blind &= ir.waehle(o) == SRegel.aktion(o); }
+        c.accept(blind && ir.stiche.isEmpty() && ir.hinweis.isEmpty(), "V4 M1a InfoRegel: ohne Schmerzsignal und Hinweis identisch zu SRegel; neu() leert das Episodengedaechtnis");
+        // nur Beobachtungen: kein Feld vom Typ SWelt, keine Weltreferenz
+        boolean nurObs = true; for (java.lang.reflect.Field f : SV4Machbar2.InfoRegel.class.getDeclaredFields()) nurObs &= !SWelt.class.isAssignableFrom(f.getType());
+        for (java.lang.reflect.Method m : SV4Machbar2.InfoRegel.class.getDeclaredMethods()) for (Class<?> pt : m.getParameterTypes()) nurObs &= !SWelt.class.isAssignableFrom(pt);
+        c.accept(nurObs, "V4 M1a InfoRegel verwendet keine Weltreferenz (nur Beobachtungsvektor und eigene Positionshistorie, per Reflexion)");
+        // Orakel: betritt keine Zelle mit Nessel
+        boolean orOk = false;
+        for (long sd = 1; sd < 40 && !orOk; sd++) {
+            SWelt w = new SWelt(); w.transfer = true; w.reset(sd, new Cfg(Lohn.B, Schmerz.P0, false)); double[] o = new double[SK.OD_A]; w.beobachte(o); int a = SRegel.aktion(o);
+            if (a >= 4) continue; int cx = w.ax + SWelt.DX[a], cy = w.ay + SWelt.DY[a]; if (!w.frei(cx, cy)) continue;
+            w.nNt = 1; w.nt[0] = cy * SK.N + cx; SV4Machbar2.OrakelRegel or = new SV4Machbar2.OrakelRegel(); or.w = w; int ao = or.waehle(o);
+            w.nNt = 0; SV4Machbar2.OrakelRegel or0 = new SV4Machbar2.OrakelRegel(); or0.w = w; orOk = ao != a && or0.waehle(o) == a;
+        }
+        c.accept(orOk, "V4 M1b OrakelRegel: weicht der Zelle mit wahrer Nessel aus; ohne Nessel identisch zu SRegel");
+        // Messung: Folgestiche der Ursachenpruefung = Folgestiche der Messung (gleiche Welt, gleiche Seeds), P1
+        SV4Machbar2.Mess mr = SV4Machbar2.messe(new SPilotA.RegelPol(), Schmerz.P1), ms = SV4Machbar2.messe(new SV4Machbar.SchmerzRegel(), Schmerz.P1);
+        Map<String, Object> ur = SV4Machbar2.ursacheAgent(new SPilotA.RegelPol(), Schmerz.P1), us = SV4Machbar2.ursacheAgent(new SV4Machbar.SchmerzRegel(), Schmerz.P1);
+        c.accept(((Number) ur.get("folgestichAbsolut")).longValue() == mr.fo.hit && ((Number) us.get("folgestichAbsolut")).longValue() == ms.fo.hit && ((Number) ur.get("zuegeImNesselradiusFenster")).longValue() == mr.fo.zug && ((Number) us.get("episodenMitErstemStich")).longValue() == ms.fo.epsStich && mr.fo.leaveOk <= mr.fo.leaveN && ms.fo.leaveOk <= ms.fo.leaveN,
+            "V4 M1 Ursachenpruefung rechnet dieselben Folgestiche wie die Messung (SRegel und Schmerzregel, P1); Verlassen-Zaehler plausibel");
+        // v1-Pfad unveraendert reproduzierbar (Werte aus der dokumentierten Versuch-1-Messung)
+        Map<String, Object> v1 = SV4Machbar.m1(); boolean v1ok = !Boolean.TRUE.equals(v1.get("bestanden")); c.accept(v1ok, "V4 M1 v1 bleibt reproduzierbar und NICHT BESTANDEN (--machbarkeit-v1)");
+        // M1a/M1b Entscheidungslogik
+        c.accept(SV4Machbar2.befund(false, true).contains("Nutzen des Schmerzsignals offen") && SV4Machbar2.befund(false, false).contains("ungeeignet") && SV4Machbar2.befund(true, true).contains("erfuellt") && SV4Machbar2.befund(true, false).contains("unplausibel"), "V4 M1 Entscheidungslogik Orakel/Regel (vier Faelle)");
+    }
+
+    static boolean SRegelXgleich(double[] o) { return SV4Machbar2.SRegelX.aktion(o, null) == SRegel.aktion(o) && SV4Machbar2.SRegelX.aktion(o, cc -> false) == SRegel.aktion(o); }
+
     static void versuch4(BiConsumer<Boolean, String> c) {
         // ---- L(s)-Formel an einem Handbeispiel: q = {3,1,0,2,1,1,1}, pi = {0,5; 0,1; 0; 0,2; 0,1; 0,05; 0,05} -> (3 - 2,2)/3
         double[] q = {3, 1, 0, 2, 1, 1, 1}, pi = {0.5, 0.1, 0, 0.2, 0.1, 0.05, 0.05};
@@ -592,14 +646,20 @@ public final class STests {
         c.accept(gleich(k1[0], 1) && gleich(k1[1], 1) && gleich(k2[0], 0) && gleich(k2[1], 0) && gleich(k3[0], 1) && gleich(k3[1], 0.5), "V4 M2 Trennschaerfe: Handbeispiele (Wechsel in allen Reihen 100 %, konstantes Q 0 %, Wechsel nur in der Haelfte der Konfigurationen 50 %)");
         Map<String, Object> m4 = SV4Machbar.m4();
         c.accept(Boolean.TRUE.equals(m4.get("bestanden")) && (Double) m4.get("fehlalarmrate_zustandsunabhaengig") < 0.10 && (Double) m4.get("trefferquote_zustandsabhaengig") >= 0.80, "V4 M4 synthetisch: Fehlalarm < 10 % bei zustandsunabhaengigem C', Trefferquote >= 80 % bei zustandsabhaengiger Variante (" + m4.get("fehlalarmrate_zustandsunabhaengig") + " / " + m4.get("trefferquote_zustandsabhaengig") + ")");
+        machbarkeit2(c);
         // ---- eingefrorene Dateien
         try {
             String kj = SV4Def.kriterienJson(), mj = SV4Machbar.json(); java.nio.file.Path pk = java.nio.file.Path.of(SV4Def.KRITERIEN_REL), pm = java.nio.file.Path.of(SV4Machbar.REL);
             c.accept(util.Json.sha256(kj).equals(SV4Def.KRITERIEN_SHA) && util.Json.sha256(mj).equals(SV4Def.MACHBAR_SHA), "V4 Definitionen (Code) entsprechen den eingefrorenen SHA-256-Konstanten (Kriterien, Machbarkeit)");
             c.accept(java.nio.file.Files.exists(pk) && java.nio.file.Files.exists(pm) && java.nio.file.Files.readString(pk).equals(kj) && java.nio.file.Files.readString(pm).equals(mj), "V4 selbst/s1/versuch4-kriterien.json und versuch4-machbarkeit.json unveraendert");
             c.accept(kj.contains("EINGEFROREN vor dem Lauf") && kj.contains(SV4Def.GRENZE) && kj.contains("H4a") && kj.contains("H4b1") && kj.contains("H4b2") && kj.contains("Holm über alle drei") && kj.contains("T1") && kj.contains("T4") && kj.contains("min(1, V + H)") && kj.contains("in-distribution") && kj.contains("sondenzustaende"), "V4 Kriterien: Status, Deutungsgrenze, Hypothesen, Holm, Tore, Schmerzformel, Sonden- und Verteilungsregel enthalten");
+            String vj = SV4Machbar2.json(); java.nio.file.Path pv = java.nio.file.Path.of(SV4Machbar2.REL);
+            c.accept(util.Json.sha256(vj).equals(SV4Def.MACHBAR_V2_SHA) && java.nio.file.Files.exists(pv) && java.nio.file.Files.readString(pv).equals(vj), "V4 Machbarkeit v2: Definition (Code) = Datei = SHA-256-Konstante; v1-Definition daneben unveraendert");
+            c.accept(vj.contains("EINGEFROREN vor dem Lauf") && vj.contains("M1a") && vj.contains("M1b") && vj.contains("OrakelRegel") && vj.contains("InfoRegel") && vj.contains("Kanal 11") && vj.contains("16 bis 18") && vj.contains("0.5 x") && vj.contains("weniger als 30 Episoden") && vj.contains("Orakel besteht und Regel (M1a) scheitert") && vj.contains("BESTANDEN nur, wenn M1a, M1b, M2, M3 und M4 alle bestehen") && vj.contains(SV4Machbar.REL) && vj.contains(SV4Def.MACHBAR_SHA), "V4 Machbarkeit v2: Definition enthaelt M1a, M1b, Vorab-Regel bei wenigen ersten Stichen, Entscheidungslogik, Gesamtregel, Bezug auf v1");
+            java.nio.file.Path pm1 = java.nio.file.Path.of(SV4Machbar2.ERG_M1V1);
+            if (java.nio.file.Files.exists(pm1)) { Map<String, Object> m1v1 = util.Json.obj(util.Json.lies(java.nio.file.Files.readString(pm1))); c.accept("NICHT BESTANDEN".equals(m1v1.get("ergebnis")) && m1v1.containsKey("ursache") && util.Json.obj(m1v1.get("definition")).get("sha256").equals(SV4Def.MACHBAR_SHA), "V4 M1 Versuch 1: Ergebnisdatei dokumentiert NICHT BESTANDEN mit Abschnitt ursache und v1-SHA"); }
             String lc = java.nio.file.Files.readString(java.nio.file.Path.of("mac/lauf.command"));
-            c.accept(lc.contains("selbst/s1/versuch4-kriterien.json") && lc.contains("selbst/s1/versuch4-machbarkeit.json") && lc.contains("selbst/s1/pilot-a-kriterien.json"), "V4 lauf.command schreibt die Pruefsummen der Versuch-4-Dateien ins Log (angehaengt an die Liste)");
+            c.accept(lc.contains("selbst/s1/versuch4-kriterien.json") && lc.contains("selbst/s1/versuch4-machbarkeit.json") && lc.contains("selbst/s1/versuch4-machbarkeit-v2.json") && lc.contains("selbst/s1/pilot-a-kriterien.json"), "V4 lauf.command schreibt die Pruefsummen der Versuch-4-Dateien ins Log (angehaengt an die Liste)");
         } catch (java.io.IOException e) { c.accept(false, "V4 Dateien lesbar " + e); }
         versuch4Mini(c);
     }
@@ -642,6 +702,12 @@ public final class STests {
             Map<String, Object> mr = java.nio.file.Files.exists(er) ? util.Json.obj(util.Json.lies(java.nio.file.Files.readString(er, java.nio.charset.StandardCharsets.UTF_8))) : Map.of();
             String tx = String.valueOf(mr.get("text"));
             c.accept(rc == 0 && mr.containsKey("M1") && mr.containsKey("M2") && mr.containsKey("M3") && mr.containsKey("M4") && tx.contains("M1") && tx.contains("M4") && (tx.contains("BESTANDEN") || tx.contains("NICHT BESTANDEN")) && !util.Json.obj(util.Json.obj(mr.get("M3")).get("je")).isEmpty(), "V4 Machbarkeit Mini-Lauf: M1-M4 laufen, Text BESTANDEN / NICHT BESTANDEN je Teil, M3 trainiert A-P1/B-P1 (30 Episoden)");
+            rc = SV4Machbar2.lauf(basis, mc, false, 100, false); java.nio.file.Path er2 = md.resolve("ergebnis-v2-test.json");
+            Map<String, Object> mr2 = java.nio.file.Files.exists(er2) ? util.Json.obj(util.Json.lies(java.nio.file.Files.readString(er2, java.nio.charset.StandardCharsets.UTF_8))) : Map.of(); String tx2 = String.valueOf(mr2.get("text"));
+            c.accept(rc == 0 && mr2.containsKey("M1a") && mr2.containsKey("M1b") && mr2.containsKey("M2") && mr2.containsKey("M3") && mr2.containsKey("M4") && !mr2.containsKey("M1") && tx2.contains("M1a") && tx2.contains("M1b") && tx2.contains("M1 Befund") && tx2.contains("Gesamt"), "V4 Machbarkeit v2 Mini-Lauf: M1a, M1b, M2, M3, M4 mit Text je Teil und Befund");
+            rc = SV4Machbar2.lauf(basis, mc, false, 100, true); java.nio.file.Path er3 = md.resolve("ergebnis-v2-cloud-test.json");
+            Map<String, Object> mr3 = java.nio.file.Files.exists(er3) ? util.Json.obj(util.Json.lies(java.nio.file.Files.readString(er3, java.nio.charset.StandardCharsets.UTF_8))) : Map.of();
+            c.accept(rc == 0 && mr3.containsKey("M1a") && mr3.containsKey("M4") && !mr3.containsKey("M3") && String.valueOf(mr3.get("text")).contains("M3 Lerntor P1: NICHT GERECHNET") && gleichJson(mr3.get("M1a"), mr2.get("M1a")) && gleichJson(mr3.get("M2"), mr2.get("M2")), "V4 Machbarkeit v2 --ohne-m3: ohne Training, M1a und M2 identisch zum vollen Lauf");
             Map<String, Object> m1 = util.Json.obj(mr.get("M1")), m1p0 = util.Json.obj(util.Json.obj(m1.get("je")).get("P0"));
             c.accept(gleich((Double) m1p0.get("folgestichRate_gefahrenblindRegel"), (Double) m1p0.get("folgestichRate_schmerzkundigRegel")), "V4 M1 Plausibilitaet P0: ohne Schmerzkanal ist der schmerzkundige Agent identisch zum gefahrenblinden");
         } catch (Exception e) { c.accept(false, "V4 Mini-Lauf: " + e); e.printStackTrace(System.out); SLive.testModus(false, java.nio.file.Paths.get("."), 500, 2000); }

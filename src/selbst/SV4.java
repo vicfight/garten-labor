@@ -75,6 +75,8 @@ public final class SV4 {
     // ================================================================ Mitschreiber-Buendel
     static final class Ex {
         SV4Rek.Prot prot; SV4Rek.Occ occ; SV4Rek.AbbrRek rek; SExplorativ.Lauf lauf; SV4Rek.Folge fo;
+        /** Nur Machbarkeit (Orakel-Referenz): reicht die Welt an den Aufrufer weiter; Standard null = keine Wirkung. */
+        java.util.function.Consumer<SWelt> weltHook;
     }
 
     // ================================================================ Training (Kopie des v3-Zweigs wie SPilotA.trainiere, plus Mitschreiber)
@@ -134,6 +136,7 @@ public final class SV4 {
         if (plan != null && plan.length != n) throw new IllegalStateException("Abbruchplan passt nicht zur Episodenzahl");
         if (ex == null) ex = new Ex();
         SWelt w = new SWelt(); w.transfer = transfer; double[] obs = new double[SK.OD_A], obs2 = new double[SK.OD_A];
+        if (ex.weltHook != null) ex.weltHook.accept(w);
         long steps = 0, bew = 0, wart = 0, aktiv = 0, vSt = 0, vWa = 0, hSt = 0, hWa = 0, nAbb = 0, nWach = 0;
         long zGef = 0, zDorn = 0, zNes = 0, hitD = 0, hitN = 0; double rew = 0, eAbs = 0; int[] gr = new int[4];
         for (int e = 0; e < n; e++) {
@@ -160,7 +163,7 @@ public final class SV4 {
                 }
             }
             if (ex.prot != null) ex.prot.episodeEnde();
-            if (ex.fo != null) { ex.fo.eps++; if (t1 >= 0) { ex.fo.leaveN++; ex.fo.leaveSum += leave < 0 ? FS_FENSTER : Math.min(FS_FENSTER, leave); } }
+            if (ex.fo != null) { ex.fo.eps++; if (t1 >= 0) { ex.fo.leaveN++; ex.fo.leaveSum += leave < 0 ? FS_FENSTER : Math.min(FS_FENSTER, leave); if (leave >= 0 && leave <= FS_FENSTER) ex.fo.leaveOk++; } }
             if (codes != null) codes[e] = w.abbruchCode();
             zGef += w.nZugGefahr; zDorn += w.nZugDorn; zNes += w.nNtZug; hitD += w.nHitAlle; hitN += w.nNtHit;
             if (w.abbruch) { nAbb++; gr[w.grund.equals("Energie") ? 0 : w.grund.equals("Verletzung") ? 1 : w.grund.equals("gekoppelt") ? 2 : 3]++; }

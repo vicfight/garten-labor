@@ -45,7 +45,7 @@ final class SV4Rek {
 
     // ------------------------------------------------------------ Folgestich
     static final class Folge {
-        long eps, epsStich, zug, hit, steps, move, fruit, leaveN; double leaveSum;
+        long eps, epsStich, zug, hit, steps, move, fruit, leaveN, leaveOk; double leaveSum;
         double rate() { return zug > 0 ? hit / (double) zug : Double.NaN; }
         Map<String, Object> json() {
             return om("episoden", eps, "episodenMitErstemStich", epsStich, "anteilEpisodenMitErstemStich", eps > 0 ? epsStich / (double) eps : Double.NaN,

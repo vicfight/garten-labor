@@ -25,7 +25,9 @@ public final class SMain {
         for (String s : a) if (s.equals("--s1-explorativ-x1x2")) return SExplorativ.main(basis, a);
         for (String s : a) if (s.equals("--s1-versuch4-kriterien")) return SV4Def.schreibeKriterien(basis);
         for (String s : a) if (s.equals("--s1-versuch4-machbarkeit-definition")) return SV4Machbar.schreibeDefinition(basis);
-        for (String s : a) if (s.equals("--s1-versuch4-machbarkeit")) return SV4Machbar.main(basis, a);
+        for (String s : a) if (s.equals("--s1-versuch4-machbarkeit-v2-definition")) return SV4Machbar2.schreibeDefinition(basis);
+        for (String s : a) if (s.equals("--s1-versuch4-machbarkeit-m1v1")) return SV4Machbar2.m1v1(basis);
+        for (String s : a) if (s.equals("--s1-versuch4-machbarkeit")) { for (String t : a) if (t.equals("--machbarkeit-v1")) return SV4Machbar.main(basis, a); return SV4Machbar2.main(basis, a); }
         for (String s : a) if (s.equals("--s1-versuch4-auswertung")) return SV4Auswertung.main(basis);
         for (String s : a) if (s.equals("--s1-versuch4")) return SV4.main(basis, a);
         System.out.println("Benutzung: run.sh selbst --s1-machbarkeit | --s1-planer | --s1-lerntor [--max N] | --s1-lerntor-v2 [--max N] | --s1-lerntor-v3 [--max N] | --s1-diagnose [--vorteilsnorm] [--gae] [--max N] | --s1-transfer-definition | --s1-transfer | --s1-transfer-definition-v2 | --s1-pilot-a-kriterien | --s1-pilot-a [--max N] | --s1-pilot-a-auswertung | --s1-explorativ-x1x2-definition | --s1-explorativ-x1x2 [--max N] | --s1-versuch4-kriterien | --s1-versuch4-machbarkeit-definition | --s1-versuch4-machbarkeit [--max N] | --s1-versuch4 [--max N] | --s1-versuch4-auswertung");
