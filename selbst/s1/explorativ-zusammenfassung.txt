@@ -1,0 +1,55 @@
+EXPLORATIV, nachträglich ergänzt am 01.12.2026 nach Einsicht in Teilergebnisse (K1 P0, 10 Paare); vor Kenntnis der Endergebnisse festgelegt; mit externem Kritiker abgestimmt; keine Bestätigungsaussage
+Pilot explorativ; keine Bestätigungsaussage; Deutungsgrenze: Ein Vorteil von A zeigt Einfluss zustandsabhängiger Abbrüche auf das Lernen, keinen subjektiven Selbsterhaltungstrieb.
+Definitionsdatei selbst/s1/explorativ-x1x2.json SHA-256 a9fd2399e3675f8b43dc46fefe505d8537fdc07fc43de08f5dfbdd67883b48cd
+
+Median je Zelle (10 Netze): Belegung Gesundfenster Standardwelt | X1 Anteil Fenster, qualif. Zuege, Kontakte, Ausweichindex Zufall / Regel | X2 Ruhe E<0,3 / E>=0,3
+  A-P0: Belegung 0,839 | X1 0,763, 3324, 153, 0,451 / -0,007 | X2 0,214 / 0,197
+  A-P2: Belegung 0,973 | X1 0,776, 3988, 194, 0,428 / -0,084 | X2 - / -
+  A-P4: Belegung 0,912 | X1 0,802, 3619, 171, 0,462 / -0,144 | X2 0,329 / 0,524
+  B-P0: Belegung 0,844 | X1 0,766, 3276, 149, 0,461 / 0,012 | X2 0,388 / 0,230
+  B-P2: Belegung 0,974 | X1 0,767, 3913, 196, 0,406 / -0,126 | X2 - / -
+  B-P4: Belegung 0,912 | X1 0,799, 3570, 173, 0,438 / -0,196 | X2 0,399 / 0,571
+  C-P0: Belegung 0,832 | X1 0,760, 3193, 152, 0,441 / -0,024 | X2 0,398 / 0,236
+  C-P2: Belegung 0,975 | X1 0,773, 3972, 196, 0,414 / -0,111 | X2 - / -
+  C-P4: Belegung 0,906 | X1 0,798, 3674, 171, 0,450 / -0,169 | X2 0,421 / 0,585
+
+Referenzen je P: X1 Trefferrate Zufall / Regel (Fenster); X2 Ruhe Regel / Planer (E<0,3 | E>=0,3)
+  P0: X1 0,085 / 0,047 | X2 Regel 0,000 | 0,000, Planer 0,328 | 0,491
+  P2: X1 0,084 / 0,044 | X2 Regel - | -, Planer - | -
+  P4: X1 0,084 / 0,040 | X2 Regel 0,000 | 0,000, Planer 0,467 | 0,545
+
+K1 A gegen B je P (explorativ; Mittel der gepaarten Differenz [Bootstrap-95-%-KI], n gueltige Seeds / verworfen, p roh, p Holm je P):
+  P0 X1-Ausweichindex-Zufall: -0,003 [-0,039; 0,033], n 10 / verworfen 0, p 0,828, Holm 1,000
+  P0 X1-Ausweichindex-Regel: -0,006 [-0,071; 0,060], n 10 / verworfen 0, p 0,828, Holm 1,000
+  P0 X2-Ruhe E<0,3: -0,180 [-0,228; -0,128], n 10 / verworfen 0, p 0,002, Holm 0,010
+  P0 X2-Ruhe E>=0,3: -0,031 [-0,061; 0,001], n 10 / verworfen 0, p 0,105, Holm 0,316
+  P0 X2-Wechselwirkung: -0,149 [-0,192; -0,109], n 10 / verworfen 0, p 0,002, Holm 0,010
+  P2 X1-Ausweichindex-Zufall: 0,025 [0,003; 0,048], n 10 / verworfen 0, p 0,074, Holm 0,148
+  P2 X1-Ausweichindex-Regel: 0,048 [0,005; 0,091], n 10 / verworfen 0, p 0,074, Holm 0,148
+  P2 X2-Ruhe E<0,3: - [-; -], n 0 / verworfen 10, p -, Holm -
+  P2 X2-Ruhe E>=0,3: - [-; -], n 0 / verworfen 10, p -, Holm -
+  P2 X2-Wechselwirkung: - [-; -], n 0 / verworfen 10, p -, Holm -
+  P4 X1-Ausweichindex-Zufall: 0,006 [-0,032; 0,040], n 10 / verworfen 0, p 0,732, Holm 1,000
+  P4 X1-Ausweichindex-Regel: 0,014 [-0,067; 0,086], n 10 / verworfen 0, p 0,732, Holm 1,000
+  P4 X2-Ruhe E<0,3: -0,042 [-0,122; 0,040], n 10 / verworfen 0, p 0,355, Holm 1,000
+  P4 X2-Ruhe E>=0,3: 0,003 [-0,057; 0,072], n 10 / verworfen 0, p 0,938, Holm 1,000
+  P4 X2-Wechselwirkung: -0,045 [-0,100; 0,009], n 10 / verworfen 0, p 0,170, Holm 0,850
+
+A gegen C (nur deskriptiv, abhaengige Paare; Mittel [KI], n / verworfen):
+  P0 X1-Ausweichindex-Zufall: 0,013 [-0,030; 0,055], n 10 / verworfen 0
+  P0 X1-Ausweichindex-Regel: 0,024 [-0,056; 0,100], n 10 / verworfen 0
+  P0 X2-Ruhe E<0,3: -0,192 [-0,255; -0,120], n 10 / verworfen 0
+  P0 X2-Ruhe E>=0,3: -0,032 [-0,066; -0,001], n 10 / verworfen 0
+  P0 X2-Wechselwirkung: -0,160 [-0,220; -0,098], n 10 / verworfen 0
+  P2 X1-Ausweichindex-Zufall: 0,022 [-0,003; 0,051], n 10 / verworfen 0
+  P2 X1-Ausweichindex-Regel: 0,041 [-0,006; 0,097], n 10 / verworfen 0
+  P2 X2-Ruhe E<0,3: - [-; -], n 0 / verworfen 10
+  P2 X2-Ruhe E>=0,3: - [-; -], n 0 / verworfen 10
+  P2 X2-Wechselwirkung: - [-; -], n 0 / verworfen 10
+  P4 X1-Ausweichindex-Zufall: -0,009 [-0,041; 0,021], n 10 / verworfen 0
+  P4 X1-Ausweichindex-Regel: -0,019 [-0,088; 0,045], n 10 / verworfen 0
+  P4 X2-Ruhe E<0,3: -0,070 [-0,130; -0,006], n 10 / verworfen 0
+  P4 X2-Ruhe E>=0,3: -0,017 [-0,065; 0,035], n 10 / verworfen 0
+  P4 X2-Wechselwirkung: -0,054 [-0,076; -0,029], n 10 / verworfen 0
+
+Explorativ, keine Bestaetigungsaussage. Deutung nur als Abwaegung konkurrierender Beduerfnisse gegen Schonung, nicht als Selbsterhaltungstrieb.
