@@ -12,11 +12,20 @@ export GARTEN_START=$(date -u +%Y-%m-%dT%H:%M:%SZ) GARTEN_AUFTRAG="$CMD"
 mkdir -p mac/live; rm -f mac/live/status.json
 LIVE_PID=""
 if command -v python3 >/dev/null 2>&1; then
-  python3 -m http.server 8765 --bind 127.0.0.1 --directory "$PWD/mac/live" >/dev/null 2>&1 &
-  LIVE_PID=$!
-  trap '[ -n "$LIVE_PID" ] && kill "$LIVE_PID" 2>/dev/null' EXIT
-  open http://localhost:8765/
-  echo "Live-Ansicht: http://localhost:8765/"
+  LIVE_PORT=""
+  for p in 8790 8791 8792 8793 8794 8795; do
+    if ! lsof -nP -iTCP:$p -sTCP:LISTEN >/dev/null 2>&1; then LIVE_PORT=$p; break; fi
+  done
+  if [ -n "$LIVE_PORT" ]; then
+    python3 -m http.server $LIVE_PORT --bind 127.0.0.1 --directory "$PWD/mac/live" >/dev/null 2>&1 &
+    LIVE_PID=$!
+    trap '[ -n "$LIVE_PID" ] && kill "$LIVE_PID" 2>/dev/null' EXIT
+    sleep 1
+    open "http://localhost:$LIVE_PORT/"
+    echo "Live-Ansicht: http://localhost:$LIVE_PORT/"
+  else
+    echo "WARNUNG: Ports 8790-8795 belegt - keine Live-Ansicht (der Lauf startet trotzdem)."
+  fi
 else
   echo "WARNUNG: python3 fehlt - keine Live-Ansicht (der Lauf startet trotzdem)."
 fi
